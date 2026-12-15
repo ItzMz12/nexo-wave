@@ -1,7 +1,8 @@
 # Nexo Wave
 
-An editable community hub with accounts, chat, support tickets, a full admin panel, a website editor, and an activity log.
+An editable community hub with accounts, chat, support tickets, a full admin panel, an Odoo-style visual website builder, and an activity log.
 
+- **Live website:** https://nexo-wave-2qucb8.freebuff.site
 - **Live preview:** https://nexo-wave-2qucb8-preview.freebuff.site
 - **GitHub repository (private):** https://github.com/ItzMz12/nexo-wave
 - **Clone:** `git clone https://github.com/ItzMz12/nexo-wave.git`
@@ -18,7 +19,7 @@ An editable community hub with accounts, chat, support tickets, a full admin pan
 | Support tickets | Members open private tickets, reply, follow status, and close their own ticket. Staff see every ticket, reply, and set status and priority. |
 | Admin panel | Overview with live stats, member moderation, ticket desk, website editor, and the activity log. |
 | Moderation | Ban (permanent or timed), unban, timeout (5 minutes to 30 days), remove timeout, kick (sign out on every device), promote, demote. |
-| Website editor | Edits the brand, colours, announcement bar, footer, menu labels, every home/info/support section, FAQs, and chat room names. No code required. |
+| Website builder | Odoo-style visual editor with a live preview, click-a-block editing, hide/reorder sections, a block library (Text, Call to action, Quote, Stats, Notice), five theme presets, colour/font/shape/background controls, desktop/tablet/mobile preview, undo/redo, and save-all. |
 | Activity log | Records registrations, sign-ins, failed and blocked sign-ins, sign-outs, password changes, every moderation action, message removals, ticket events, and website saves. Filter by category, search, paginate, and auto-refresh. |
 
 ## Tech stack
@@ -43,10 +44,12 @@ worker/
   routes/admin.ts          Stats, members, moderation, logs, website editor
 src/
   pages/                   Home, Info, Support, Chat, Login, Register, Account, Admin
-  admin/                   UsersPanel, EditorPanel, LogsPanel
-  components/              Layout, TicketBoard, AuthArt, Toast, modal/UI helpers
-  lib/                     API client, auth + content providers, formatters, log helpers
+  admin/                   UsersPanel, LogsPanel, EditorPanel (builder shell),
+                           BuilderPreview, BuilderInspector
+  components/              Layout, TicketBoard, CustomBlocks, AuthArt, Toast, UI helpers
+  lib/                     API client, auth + content providers, theme variables, formatters
   styles.css               Complete responsive design
+  builder.css              Theme variables, custom blocks, builder and preview styles
 scripts/
   build-worker.mjs         Bundles the Worker to dist/worker.js
   smoke.mjs                93-check API test
@@ -108,13 +111,20 @@ The preview environment and production environment each have their own database.
    - **Kick**: ends every session at once; the member can sign in again unless banned or timed out.
    - **Make admin / Remove admin**: owner only.
 4. **Tickets** lists every ticket with status filters, the full thread, reply box, and status/priority controls.
-5. **Website editor** has five tabs: Brand & navigation, Home page, Information page, Support page, Chat page. Edit, then press **Save**. Each tab has its own dirty indicator and save action. Saved changes appear on the site immediately; the activity log records the page and changed sections.
+5. **Website builder** is a three-panel visual editor:
+   - **Left:** switch pages, see the section outline for the current page, drag sections to reorder, click the eye to hide or show a section, add new blocks from the block library, and open Theme & style, Header & menu, or Footer.
+   - **Middle:** live preview of the page with nothing saved yet. Click any block in the preview to select it. Use the Desktop / Tablet / Mobile buttons, Undo / Redo, Discard, and Save changes. The preview is inert, so clicks only select blocks.
+   - **Right:** edit the selected block. Every field updates the preview instantly. Use the section controls to hide/show, change the section background, or move it up/down.
+   - **Theme & style:** pick Midnight, Ocean, Sunset, Forest, or Royal, then fine-tune the accent and surface colours, heading/body fonts, corner roundness, content width, section spacing, button shape, hero layout, page background, and card style.
+   - **Custom blocks:** add Text, Call to action, Quote, Stats, or Notice. Drag blocks onto the preview or click to add. Each block can be edited, duplicated, reordered, styled, or deleted.
+   - **Saving:** press **Save changes** (or Ctrl/Cmd+S) to save every changed part in one go. Unsaved parts show a count in the top bar. Each save is recorded in the activity log.
 6. **Activity log** shows time, actor, action, target, details, and IP. Use the category pills or search, and leave **Auto refresh** on for updates every 8 seconds.
 
 ## Notes and limits
 
 - Chat and ticket updates use polling (2.5–6 seconds), not WebSockets.
-- Each editor section is limited to 80 KB; the chat editor keeps the two room IDs (`lounge`, `announcements`) so existing messages stay in place.
+- Each editor part (`site`, `home`, `info`, `support`, `chat`, `design`, `layout`) is limited to 80 KB. Each page can have up to 8 custom blocks; each custom Stats block has up to 4 items.
+- The chat editor keeps the two room IDs (`lounge`, `announcements`) so existing messages stay in place.
 - Banned or kicked members lose access immediately on their next request. Their content is not deleted.
 - Never commit real secrets to the repository. The project does not need any.
 - The support emails in the default content (`support@nexowave.example`, `hello@nexowave.example`) are placeholders. Change them in **Website editor → Brand & navigation** and the Information page.

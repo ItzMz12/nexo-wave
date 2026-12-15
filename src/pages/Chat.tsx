@@ -28,7 +28,9 @@ import { isTimedOut, useAuth } from '../lib/auth';
 import { useContent } from '../lib/content';
 import { formatDay, formatTime, formatUntil, roleLabel } from '../lib/format';
 import { useToast } from '../components/Toast';
+import { CustomBlocks } from '../components/CustomBlocks';
 import { Avatar, Badge, Modal, Notice, Spinner } from '../components/ui';
+import { resolvePageLayout } from '../../shared/content';
 
 const REMOVED_MESSAGE = 'This message was removed by a moderator.';
 
@@ -236,18 +238,41 @@ export function ChatPage() {
 
   let lastDay = '';
 
+  const pageLayout = resolvePageLayout(content.layout, 'chat');
+  const visible = (id: string) => pageLayout.sections.some((section) => section.id === id && section.visible);
+  const orderOf = (id: string) => {
+    const index = pageLayout.sections.findIndex((section) => section.id === id);
+    return index < 0 ? 90 : index;
+  };
+  const toneOf = (id: string) => {
+    const section = pageLayout.sections.find((entry) => entry.id === id);
+    return `block-tone-${section?.tone || 'default'}`;
+  };
+
   return (
     <>
-      <section className="page-hero page-hero-compact">
-        <div className="page-hero-glow" aria-hidden="true" />
-        <div className="container">
-          <span className="eyebrow">{chat.eyebrow}</span>
-          <h1>{chat.title}</h1>
-          <p>{chat.intro}</p>
-        </div>
-      </section>
+      <div className="page-section-stack">
+        {visible('hero') && (
+          <section
+            className="page-hero page-hero-compact"
+            style={{ order: orderOf('hero') }}
+            data-block="chat:hero"
+          >
+            <div className="page-hero-glow" aria-hidden="true" />
+            <div className="container">
+              <span className="eyebrow">{chat.eyebrow}</span>
+              <h1>{chat.title}</h1>
+              <p>{chat.intro}</p>
+            </div>
+          </section>
+        )}
 
-      <section className="section section-tight chat-section">
+        {visible('room') && (
+      <section
+        className={`section section-tight chat-section ${toneOf('room')}`}
+        style={{ order: orderOf('room') }}
+        data-block="chat:room"
+      >
         <div className="container">
           <Notice tone="info" className="chat-notice">
             <Info size={16} aria-hidden="true" />
@@ -484,6 +509,12 @@ export function ChatPage() {
           </div>
         </div>
       </section>
+        )}
+
+        <div className="custom-blocks-wrap">
+          <CustomBlocks page="chat" layout={pageLayout} />
+        </div>
+      </div>
 
       <Modal
         open={Boolean(deleteTarget)}

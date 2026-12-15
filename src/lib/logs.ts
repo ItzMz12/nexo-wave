@@ -71,6 +71,17 @@ export function logTarget(entry: Pick<LogEntry, 'targetType' | 'targetId'>): str
     return `${type} #${shortId(entry.targetId)}`;
   }
   if (entry.targetType === 'message') return `${type} #${entry.targetId}`;
-  if (entry.targetType === 'content') return `${type}: ${entry.targetId}`;
+  if (entry.targetType === 'content') {
+    const pageLabels: Record<string, string> = {
+      site: 'Brand & navigation',
+      home: 'Home page',
+      info: 'Information page',
+      support: 'Support page',
+      chat: 'Chat page',
+      design: 'Theme & style',
+      layout: 'Page layout & custom blocks',
+    };
+    return `${type}: ${pageLabels[entry.targetId] ?? entry.targetId}`;
+  }
   return `${type}: ${entry.targetId}`;
 }
