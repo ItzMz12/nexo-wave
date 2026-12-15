@@ -4,10 +4,13 @@ An editable community hub with accounts, chat, support tickets, a full admin pan
 
 - **Live website:** https://nexo-wave-2qucb8.freebuff.site
 - **Live preview:** https://nexo-wave-2qucb8-preview.freebuff.site
-- **GitHub repository (private):** https://github.com/ItzMz12/nexo-wave
+- **GitHub repository (public):** https://github.com/ItzMz12/nexo-wave
+- **GitHub Pages link (redirects to the live site):** https://itzmz12.github.io/nexo-wave/
 - **Clone:** `git clone https://github.com/ItzMz12/nexo-wave.git`
 
 > **Claim the owner account first.** The first account that registers becomes the owner. On a new deployment, register right away so nobody else can claim it. Later accounts are regular members (the owner can promote them to admin).
+
+> **Why a redirect on GitHub Pages?** GitHub Pages can only serve static files. Nexo Wave needs a server for accounts, chat, tickets, and the database, so the app runs on Freebuff Sites and `docs/index.html` forwards the GitHub Pages link to it.
 
 ## What is included
 
@@ -53,6 +56,7 @@ src/
 scripts/
   build-worker.mjs         Bundles the Worker to dist/worker.js
   smoke.mjs                93-check API test
+docs/index.html            GitHub Pages redirect to the live site
 wrangler.local.jsonc       Local D1 binding for `wrangler dev`
 sites.manifest.json        Deploy manifest for Freebuff Sites
 ```
