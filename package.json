@@ -1,0 +1,13 @@
+{
+  "name": "nexo-wave",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Nexo Wave — editable community, chat, support ticket and admin platform.",
+  "scripts": {
+    "dev": "vite",
+    "dev:api": "wrangler dev --config wrangler.local.jsonc --port 8787",
+    "build": "tsc -p tsconfig.json --noEmit && vite build && node scripts/build-worker.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  }
+}
