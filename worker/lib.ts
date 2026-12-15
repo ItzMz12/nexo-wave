@@ -4,7 +4,9 @@ import type { AppEnv, SessionUser, UserRow } from './types';
 
 export const SESSION_COOKIE = 'nexo_session';
 export const SESSION_DAYS = 30;
-const PBKDF2_ITERATIONS = 120_000;
+// Cloudflare Workers rejects PBKDF2 above 100,000 iterations in production.
+// Local dev does not enforce this cap, so do not raise this value.
+const PBKDF2_ITERATIONS = 100_000;
 const encoder = new TextEncoder();
 
 function toBase64Url(bytes: Uint8Array): string {
