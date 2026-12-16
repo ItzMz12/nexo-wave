@@ -206,10 +206,10 @@ export function UsersPanel() {
         confirmIcon = <LogOut size={15} aria-hidden="true" />;
         break;
       case 'rank':
-        modalTitle = `Set a rank for ${name}`;
+        modalTitle = `Give a rank to ${name}`;
         modalDescription =
-          'Pick one of the 10 ranks. The rank shows on the member profile and next to their chat messages.';
-        confirmLabel = 'Save rank';
+          'Pick one of the 10 ranks. You can give any rank to any member, including yourself. The rank shows on the profile and next to chat messages.';
+        confirmLabel = 'Give rank';
         confirmClass = 'btn btn-primary';
         confirmIcon = <Award size={15} aria-hidden="true" />;
         break;
@@ -221,7 +221,7 @@ export function UsersPanel() {
       <div className="panel-head">
         <div>
           <h2>Members</h2>
-          <p>Owner only. Ban, time out, sign members out, or give one of the 10 ranks. The owner account is protected.</p>
+          <p>Owner only. Ban, time out, sign members out, and give any of the 10 ranks to any member. Bans and timeouts cannot touch the owner account.</p>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadUsers(true)} disabled={refreshing}>
           <RefreshCw size={15} className={refreshing ? 'spin' : ''} aria-hidden="true" /> Refresh
@@ -390,13 +390,14 @@ export function UsersPanel() {
                           <span className="row-busy">
                             <Spinner size={15} /> Working…
                           </span>
-                        ) : !canAct ? (
-                          <span className="row-note">
-                            {protectedOwner ? 'Protected account' : self ? 'This is you' : 'Owner only'}
-                          </span>
                         ) : (
                           <div className="row-actions">
-                            {status === 'banned' ? (
+                            {!canAct && (
+                              <span className="row-note">
+                                {protectedOwner ? 'Protected from bans' : self ? 'This is you' : 'Owner only'}
+                              </span>
+                            )}
+                            {canAct && (status === 'banned' ? (
                               <button
                                 type="button"
                                 className="btn btn-ok-ghost btn-xs"
@@ -424,8 +425,8 @@ export function UsersPanel() {
                                   <Clock3 size={14} aria-hidden="true" /> Timeout
                                 </button>
                               </>
-                            )}
-                            {status === 'timed_out' && (
+                            ))}
+                            {canAct && status === 'timed_out' && (
                               <button
                                 type="button"
                                 className="btn btn-ok-ghost btn-xs"
@@ -435,21 +436,23 @@ export function UsersPanel() {
                                 <Clock3 size={14} aria-hidden="true" /> Remove timeout
                               </button>
                             )}
+                            {canAct && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-xs"
+                                onClick={() => openAction('kick', member)}
+                                title={`Sign out @${member.username} on every device`}
+                              >
+                                <LogOut size={14} aria-hidden="true" /> Kick
+                              </button>
+                            )}
                             <button
                               type="button"
-                              className="btn btn-secondary btn-xs"
-                              onClick={() => openAction('kick', member)}
-                              title={`Sign out @${member.username} on every device`}
-                            >
-                              <LogOut size={14} aria-hidden="true" /> Kick
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-xs"
+                              className="btn btn-primary btn-xs"
                               onClick={() => openAction('rank', member)}
-                              title={`Set a rank for @${member.username}`}
+                              title={`Give a rank to @${member.username}`}
                             >
-                              <Award size={14} aria-hidden="true" /> Rank
+                              <Award size={14} aria-hidden="true" /> Give rank
                             </button>
                           </div>
                         )}

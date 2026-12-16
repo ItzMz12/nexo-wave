@@ -32,6 +32,23 @@ html[data-bg-style='waves'] body {
   background-attachment: fixed;
 }
 
+/* Theme buttons also change the background. */
+html[data-theme='ocean'] body {
+  background:
+    radial-gradient(1100px 680px at 85% -10%, rgba(103, 232, 249, 0.18), transparent 60%),
+    radial-gradient(900px 600px at -10% 35%, rgba(47, 140, 255, 0.22), transparent 62%),
+    linear-gradient(180deg, #020b14, #04131f 55%, #071e33) !important;
+  background-attachment: fixed !important;
+}
+
+html[data-theme='sunset'] body {
+  background:
+    radial-gradient(1100px 680px at 88% -10%, rgba(255, 196, 107, 0.22), transparent 60%),
+    radial-gradient(900px 600px at -10% 35%, rgba(255, 122, 89, 0.2), transparent 62%),
+    linear-gradient(180deg, #10070c, #1a0d14 55%, #2a1420) !important;
+  background-attachment: fixed !important;
+}
+
 .container {
   max-width: var(--container-max, 1180px);
 }

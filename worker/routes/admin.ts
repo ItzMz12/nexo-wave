@@ -169,11 +169,13 @@ adminRoutes.post('/users/:id/action', async (c) => {
   const action = typeof body.action === 'string' ? body.action : '';
   const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 300) : '';
 
-  if (target.role === 'owner') {
-    return c.json({ error: 'The owner account is protected and cannot be moderated.' }, 400);
-  }
-  if (target.id === actor.id) {
-    return c.json({ error: 'You cannot moderate your own account.' }, 400);
+  if (action !== 'rank') {
+    if (target.role === 'owner') {
+      return c.json({ error: 'The owner account is protected and cannot be moderated.' }, 400);
+    }
+    if (target.id === actor.id) {
+      return c.json({ error: 'You cannot moderate your own account.' }, 400);
+    }
   }
 
   const actorRef = { id: actor.id, username: actor.username };
@@ -276,6 +278,7 @@ adminRoutes.post('/users/:id/action', async (c) => {
       if (actor.role !== 'owner') {
         return c.json({ error: 'Only the owner can give ranks.' }, 403);
       }
+      // The owner can give any rank to any account, including their own.
       if (typeof body.rank !== 'string') return c.json({ error: 'Choose one of the 10 ranks or leave it empty.' }, 400);
       const rank = canonicalRank(body.rank);
       if (body.rank.trim() && !rank) {

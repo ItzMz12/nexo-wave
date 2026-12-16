@@ -13,6 +13,35 @@ import { useAuth } from '../lib/auth';
 import { useContent } from '../lib/content';
 import { useToast } from './Toast';
 import { Avatar } from './ui';
+import { applyTheme, readStoredTheme, THEMES, type ThemeId } from '../lib/theme';
+
+function ThemeSwitcher({
+  theme,
+  onChange,
+  className = '',
+}: {
+  theme: ThemeId;
+  onChange: (theme: ThemeId) => void;
+  className?: string;
+}) {
+  return (
+    <div className={`theme-switcher ${className}`.trim()} role="group" aria-label="Theme and background">
+      {THEMES.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className={`theme-btn theme-btn-${item.id}${theme === item.id ? ' active' : ''}`}
+          onClick={() => onChange(item.id)}
+          aria-label={`${item.label} theme: ${item.hint}`}
+          aria-pressed={theme === item.id}
+          title={`${item.label} — ${item.hint}`}
+        >
+          <span className="theme-dot" aria-hidden="true" />
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function Layout() {
   const { content } = useContent();
@@ -21,6 +50,11 @@ export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<ThemeId>(() => readStoredTheme());
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   const brand = content.site.brand;
   const nav = content.site.nav;
@@ -86,6 +120,7 @@ export function Layout() {
           </nav>
 
           <div className="header-actions">
+            <ThemeSwitcher theme={theme} onChange={setTheme} />
             {user ? (
               <>
                 {staff && (
@@ -136,6 +171,10 @@ export function Layout() {
               </NavLink>
             ))}
           </nav>
+          <div className="mobile-theme">
+            <span>Theme</span>
+            <ThemeSwitcher theme={theme} onChange={setTheme} />
+          </div>
           <div className="mobile-account">
             {user ? (
               <>

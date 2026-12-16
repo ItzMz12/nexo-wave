@@ -7,6 +7,12 @@
     <meta name="theme-color" content="#06131f" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Nexo Wave</title>
+    <script>
+      try {
+        var t = localStorage.getItem('nexo_theme');
+        if (t === 'ocean' || t === 'sunset') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

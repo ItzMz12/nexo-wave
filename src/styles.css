@@ -27,6 +27,105 @@
   --shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
 }
 
+/* Three quick themes from the header. Midnight shows the owner's own design. */
+html[data-theme='ocean'] {
+  --bg: #04131f !important;
+  --bg-deep: #020b14 !important;
+  --surface: #0a2236 !important;
+  --surface-2: #10314c !important;
+  --surface-3: #183e5e !important;
+  --text: #eef7ff !important;
+  --text-soft: rgba(238, 247, 255, 0.84) !important;
+  --muted: #92acc2 !important;
+  --line: rgba(146, 172, 194, 0.18) !important;
+  --line-strong: rgba(146, 172, 194, 0.32) !important;
+  --accent: #2f8cff !important;
+  --accent-ink: #01121f !important;
+  --accent-2: #67e8f9 !important;
+}
+
+html[data-theme='sunset'] {
+  --bg: #1a0d14 !important;
+  --bg-deep: #10070c !important;
+  --surface: #2a1420 !important;
+  --surface-2: #3a1c2c !important;
+  --surface-3: #4a2539 !important;
+  --text: #fff3ec !important;
+  --text-soft: rgba(255, 243, 236, 0.84) !important;
+  --muted: #c8a8a4 !important;
+  --line: rgba(255, 220, 200, 0.16) !important;
+  --line-strong: rgba(255, 220, 200, 0.3) !important;
+  --accent: #ff7a59 !important;
+  --accent-ink: #2b0d06 !important;
+  --accent-2: #ffc46b !important;
+}
+
+.theme-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.theme-btn:hover {
+  transform: scale(1.08);
+}
+
+.theme-btn.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.theme-dot {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  display: block;
+}
+
+.theme-btn-midnight .theme-dot {
+  background: linear-gradient(135deg, #18c4b0 0%, #0c1e2f 65%, #06131f 100%);
+}
+
+.theme-btn-ocean .theme-dot {
+  background: linear-gradient(135deg, #67e8f9 0%, #2f8cff 55%, #04131f 100%);
+}
+
+.theme-btn-sunset .theme-dot {
+  background: linear-gradient(135deg, #ffc46b 0%, #ff7a59 55%, #2a1420 100%);
+}
+
+.mobile-theme {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
 *,
 *::before,
 *::after {
@@ -4641,6 +4740,9 @@ p {
   .desktop-nav,
   .header-actions {
     display: none;
+  }
+  .mobile-theme {
+    display: flex;
   }
   .menu-btn {
     display: inline-flex;
