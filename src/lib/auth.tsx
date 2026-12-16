@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { api, type User } from './api';
+import { api, clearAuthToken, type User } from './api';
 
 interface AuthContextValue {
   user: User | null;
@@ -25,6 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       const data = await api<{ user: User | null }>('/auth/me');
+      if (!data.user) clearAuthToken();
       setUser(data.user);
     } catch {
       setUser(null);
@@ -35,7 +36,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh();
-    const onUnauthorized = () => setUser(null);
+    const onUnauthorized = () => {
+      clearAuthToken();
+      setUser(null);
+    };
     window.addEventListener('nexo:unauthorized', onUnauthorized);
     return () => window.removeEventListener('nexo:unauthorized', onUnauthorized);
   }, [refresh]);
@@ -46,6 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Even if the network call fails, forget the local session.
     } finally {
+      clearAuthToken();
       setUser(null);
     }
   }, []);

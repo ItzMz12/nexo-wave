@@ -4,6 +4,8 @@ import type { AppEnv, SessionUser, UserRow } from './types';
 
 export const SESSION_COOKIE = 'nexo_session';
 export const SESSION_DAYS = 30;
+// The GitHub Pages copy of the site may call this API from the browser.
+export const GITHUB_PAGES_ORIGINS = ['https://itzmz12.github.io'];
 // Cloudflare Workers rejects PBKDF2 above 100,000 iterations in production.
 // Local dev does not enforce this cap, so do not raise this value.
 const PBKDF2_ITERATIONS = 100_000;
@@ -93,18 +95,49 @@ function isHttps(c: Context<AppEnv>): boolean {
   return new URL(c.req.url).protocol === 'https:';
 }
 
+function cookieSitePart(c: Context<AppEnv>): string {
+  // GitHub Pages runs on another site, so its requests need SameSite=None.
+  return isHttps(c) ? 'SameSite=None; Secure' : 'SameSite=Lax';
+}
+
 export function setSessionCookie(c: Context<AppEnv>, token: string): void {
-  const secure = isHttps(c) ? '; Secure' : '';
   c.header(
     'Set-Cookie',
-    `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 24 * 60 * 60}${secure}`,
+    `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; ${cookieSitePart(c)}; Max-Age=${SESSION_DAYS * 24 * 60 * 60}`,
   );
 }
 
 export function clearSessionCookie(c: Context<AppEnv>): void {
-  const secure = isHttps(c) ? '; Secure' : '';
-  c.header('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
+  c.header('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly; ${cookieSitePart(c)}; Max-Age=0`);
 }
+
+/** True when the browser request comes from the GitHub Pages copy. */
+export function isGithubPagesRequest(c: Context<AppEnv>): boolean {
+  const origin = c.req.header('Origin');
+  return Boolean(origin && GITHUB_PAGES_ORIGINS.includes(origin));
+}
+
+/** CORS for the GitHub Pages copy. Other sites get no CORS headers. */
+export const apiCors = createMiddleware<AppEnv>(async (c, next) => {
+  const origin = c.req.header('Origin');
+  const reqOrigin = new URL(c.req.url).origin;
+  const trusted = Boolean(origin && (origin === reqOrigin || GITHUB_PAGES_ORIGINS.includes(origin)));
+
+  if (trusted && origin) {
+    c.header('Access-Control-Allow-Origin', origin);
+    c.header('Access-Control-Allow-Credentials', 'true');
+    c.header('Vary', 'Origin');
+    if (c.req.method === 'OPTIONS') {
+      c.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      c.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      c.header('Access-Control-Max-Age', '86400');
+      return c.body(null, 204);
+    }
+  } else if (c.req.method === 'OPTIONS') {
+    return c.body(null, 204);
+  }
+  await next();
+});
 
 export async function createSession(
   c: Context<AppEnv>,
@@ -162,7 +195,11 @@ export const withAuth = createMiddleware<AppEnv>(async (c, next) => {
   let sessionHash: string | null = null;
 
   try {
-    const token = parseCookies(c.req.header('Cookie'))[SESSION_COOKIE];
+    let token = parseCookies(c.req.header('Cookie'))[SESSION_COOKIE];
+    if (!token) {
+      const authorization = c.req.header('Authorization') ?? '';
+      if (authorization.startsWith('Bearer ')) token = authorization.slice(7).trim();
+    }
     if (token) {
       const hash = await sha256Hex(token);
       const now = new Date().toISOString();
@@ -230,9 +267,6 @@ export const sameOriginWrites = createMiddleware<AppEnv>(async (c, next) => {
   if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) {
     const origin = c.req.header('Origin');
     const site = c.req.header('Sec-Fetch-Site');
-    if (site === 'cross-site') {
-      return c.json({ error: 'This request came from another site and was blocked.' }, 403);
-    }
     if (origin) {
       let originUrl: URL;
       try {
@@ -240,9 +274,13 @@ export const sameOriginWrites = createMiddleware<AppEnv>(async (c, next) => {
       } catch {
         return c.json({ error: 'This request came from an invalid origin and was blocked.' }, 403);
       }
-      if (originUrl.origin !== new URL(c.req.url).origin) {
+      const reqOrigin = new URL(c.req.url).origin;
+      const trusted = originUrl.origin === reqOrigin || GITHUB_PAGES_ORIGINS.includes(originUrl.origin);
+      if (!trusted) {
         return c.json({ error: 'This request came from another site and was blocked.' }, 403);
       }
+    } else if (site === 'cross-site') {
+      return c.json({ error: 'This request came from another site and was blocked.' }, 403);
     }
   }
   await next();

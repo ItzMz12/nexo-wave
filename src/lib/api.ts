@@ -139,17 +139,51 @@ interface ApiOptions {
   signal?: AbortSignal;
 }
 
+// On GitHub Pages the site calls the live API on another address. Same-origin builds keep /api.
+const configuredBase = (import.meta.env.VITE_API_BASE ?? '').trim();
+const CROSS_ORIGIN_API = configuredBase.length > 0;
+const API_BASE = (configuredBase || '/api').replace(/\/$/, '');
+const TOKEN_KEY = 'nexo_session_token';
+
+export function readAuthToken(): string {
+  try {
+    return window.localStorage.getItem(TOKEN_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function storeAuthToken(token: string): void {
+  try {
+    window.localStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    // Storage can be blocked by the browser.
+  }
+}
+
+export function clearAuthToken(): void {
+  try {
+    window.localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Storage can be blocked by the browser.
+  }
+}
+
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const { method = 'GET', body, signal } = options;
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (CROSS_ORIGIN_API) {
+    const token = readAuthToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
 
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
-      credentials: 'same-origin',
+      credentials: CROSS_ORIGIN_API ? 'include' : 'same-origin',
       body: body === undefined ? undefined : JSON.stringify(body),
       signal,
     });
@@ -177,11 +211,17 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
         ? (data.timeoutUntil as string | null)
         : undefined,
     );
-    if (response.status === 401 && !path.startsWith('/auth/')) {
-      window.dispatchEvent(new Event('nexo:unauthorized'));
+    if (response.status === 401) {
+      if (CROSS_ORIGIN_API) clearAuthToken();
+      if (!path.startsWith('/auth/')) {
+        window.dispatchEvent(new Event('nexo:unauthorized'));
+      }
     }
     throw apiError;
   }
+
+  // GitHub Pages logins get a token so sign-in still works if the browser blocks cross-site cookies.
+  if (data && typeof data.token === 'string') storeAuthToken(data.token);
 
   return data as T;
 }

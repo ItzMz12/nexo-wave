@@ -8,6 +8,7 @@
     "dev": "vite",
     "dev:api": "wrangler dev --config wrangler.local.jsonc --port 8787",
     "build": "tsc -p tsconfig.json --noEmit && vite build && node scripts/build-worker.mjs",
+    "build:github": "tsc -p tsconfig.json --noEmit && VITE_API_BASE=https://nexo-wave-2qucb8.freebuff.site/api vite build --base=/nexo-wave/ --outDir=dist/github --emptyOutDir && node scripts/prepare-github-pages.mjs",
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {

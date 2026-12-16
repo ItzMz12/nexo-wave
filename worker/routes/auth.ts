@@ -6,6 +6,7 @@ import {
   createSession,
   hashPassword,
   isEmail,
+  isGithubPagesRequest,
   isUsername,
   readBody,
   requireAuth,
@@ -111,10 +112,13 @@ authRoutes.post('/register', async (c) => {
   const row = await db.prepare(`SELECT * FROM users WHERE id = ?`).bind(id).first<UserRow>();
   if (!row) return c.json({ error: 'Could not create the account. Please try again.' }, 500);
 
-  await createSession(c, id);
+  const session = await createSession(c, id);
   await logAction(db, c, { id, username }, 'register', 'user', id, { role: row.role });
 
-  return c.json({ user: toSessionUser(row), now: nowIso() }, 201);
+  return c.json(
+    { user: toSessionUser(row), now: nowIso(), ...(isGithubPagesRequest(c) ? { token: session.token } : {}) },
+    201,
+  );
 });
 
 authRoutes.post('/login', async (c) => {
@@ -176,11 +180,15 @@ authRoutes.post('/login', async (c) => {
     }
   }
 
-  await createSession(c, user.id);
+  const session = await createSession(c, user.id);
   await db.prepare(`UPDATE users SET last_seen_at = ? WHERE id = ?`).bind(now, user.id).run();
   await logAction(db, c, { id: user.id, username: user.username }, 'login', 'user', user.id, null);
 
-  return c.json({ user: toSessionUser({ ...user, last_seen_at: now }), now });
+  return c.json({
+    user: toSessionUser({ ...user, last_seen_at: now }),
+    now,
+    ...(isGithubPagesRequest(c) ? { token: session.token } : {}),
+  });
 });
 
 authRoutes.post('/logout', async (c) => {

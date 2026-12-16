@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { ensureDb, nowIso } from './db';
-import { requireAuth, requireOwner, sameOriginWrites, withAuth } from './lib';
+import { apiCors, requireAuth, requireOwner, sameOriginWrites, withAuth } from './lib';
 import { adminRoutes } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { communityRoutes } from './routes/community';
@@ -22,6 +22,7 @@ app.use('/api/*', async (c, next) => {
   await next();
   c.header('Cache-Control', 'no-store');
 });
+app.use('/api/*', apiCors);
 app.use('/api/*', sameOriginWrites);
 app.use('/api/*', withAuth);
 

@@ -91,9 +91,12 @@ function AppRoutes() {
   );
 }
 
+// GitHub Pages serves the app under /nexo-wave/. Local and Freebuff builds use /.
+const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
+
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={basename}>
       <ToastProvider>
         <AuthProvider>
           <ContentProvider>
