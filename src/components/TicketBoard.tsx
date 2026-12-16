@@ -103,7 +103,7 @@ export function TicketBoard({ all = false }: { all?: boolean }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
-  const canManage = Boolean(all && user && (user.role === 'owner' || user.role === 'admin'));
+  const canManage = Boolean(all && user && user.role === 'owner');
   const timedOut = isTimedOut(user);
 
   const loadTickets = useCallback(
@@ -479,7 +479,7 @@ export function TicketBoard({ all = false }: { all?: boolean }) {
               ) : (
                 detail.messages.map((message) => {
                   const mine = message.author.id === user?.id;
-                  const staffMessage = message.author.role !== 'user';
+                  const staffMessage = message.author.role === 'owner';
                   return (
                     <div
                       key={message.id}
@@ -489,7 +489,7 @@ export function TicketBoard({ all = false }: { all?: boolean }) {
                       <div className="thread-msg-body">
                         <div className="thread-msg-meta">
                           <strong>{message.author.username}</strong>
-                          {staffMessage && <Badge tone="violet">Staff</Badge>}
+                          {staffMessage && <Badge tone="violet">Owner</Badge>}
                           {mine && <span className="you-tag">You</span>}
                           <time dateTime={message.createdAt}>{formatDateTime(message.createdAt)}</time>
                         </div>

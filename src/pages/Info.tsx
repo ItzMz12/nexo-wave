@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { LifeBuoy, Mail, ArrowRight } from 'lucide-react';
+import { LifeBuoy, Mail, ArrowRight, MessagesSquare } from 'lucide-react';
 import { ActionLink } from '../components/ActionLink';
 import { CustomBlocks } from '../components/CustomBlocks';
 import { useContent } from '../lib/content';
@@ -8,6 +8,7 @@ import { resolvePageLayout, type SectionSetting } from '../../shared/content';
 export function InfoPage() {
   const { content } = useContent();
   const { info } = content;
+  const brand = content.site.brand;
   const pageLayout = resolvePageLayout(content.layout, 'info');
   const visibleSections = pageLayout.sections.filter((section) => section.visible);
   const tone = (section: SectionSetting) => `block-tone-${section.tone || 'default'}`;
@@ -74,7 +75,7 @@ export function InfoPage() {
                   >
                     <span className="info-index">{String(index + 1).padStart(2, '0')}</span>
                     <h2>{item.heading}</h2>
-                    <p>{item.body}</p>
+                    <p className="info-body">{item.body}</p>
                   </article>
                 ))}
               </div>
@@ -97,6 +98,12 @@ export function InfoPage() {
                   <p>{info.contact.text}</p>
                 </div>
                 <div className="contact-actions">
+                  {brand.discordUrl && (
+                    <a className="contact-mail" href={brand.discordUrl} target="_blank" rel="noreferrer">
+                      <MessagesSquare size={17} aria-hidden="true" />
+                      {brand.discordLabel || 'Join our Discord'}
+                    </a>
+                  )}
                   {info.contact.email && (
                     <a className="contact-mail" href={`mailto:${info.contact.email}`}>
                       <Mail size={17} aria-hidden="true" />

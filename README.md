@@ -8,7 +8,7 @@ An editable community hub with accounts, chat, support tickets, a full admin pan
 - **GitHub Pages link (redirects to the live site):** https://itzmz12.github.io/nexo-wave/
 - **Clone:** `git clone https://github.com/ItzMz12/nexo-wave.git`
 
-> **Claim the owner account first.** The first account that registers becomes the owner. On a new deployment, register right away so nobody else can claim it. Later accounts are regular members (the owner can promote them to admin).
+> **Claim the owner account first.** The first account that registers becomes the owner. On a new deployment, register right away so nobody else can claim it. Later accounts are regular members. Only the owner can open the admin panel, do admin actions, and give ranks.
 
 > **Why a redirect on GitHub Pages?** GitHub Pages can only serve static files. Nexo Wave needs a server for accounts, chat, tickets, and the database, so the app runs on Freebuff Sites and `docs/index.html` forwards the GitHub Pages link to it.
 
@@ -17,11 +17,12 @@ An editable community hub with accounts, chat, support tickets, a full admin pan
 | Area | What it does |
 | --- | --- |
 | Accounts | Register with username, email, and password. Sign in with username or email. Sign out. Change password (other sessions are signed out). |
-| Roles | `owner`, `admin`, `user`. The owner is protected from moderation. Admins can moderate regular members only; only the owner can promote or demote admins. |
+| Roles | The first account is the `owner`. Only the owner can open the admin panel, moderate members, answer tickets, edit the website, and give ranks. The owner account is protected. |
+| Ranks | 10 ranks the owner can give to members: Owner, Co-Owner, Admin, Staff, Developer, Thumbnail Designer, Animator, OG, VIP, Members. Ranks show on profiles and chat messages. |
 | Chat | Lounge and Announcements rooms, polling every 2.5 seconds, day separators, staff-only announcements, message removal by staff. Room names and descriptions are editable. |
 | Support tickets | Members open private tickets, reply, follow status, and close their own ticket. Staff see every ticket, reply, and set status and priority. |
 | Admin panel | Overview with live stats, member moderation, ticket desk, website editor, and the activity log. |
-| Moderation | Ban (permanent or timed), unban, timeout (5 minutes to 30 days), remove timeout, kick (sign out on every device), promote, demote. |
+| Moderation | Owner only: ban (permanent or timed), unban, timeout (5 minutes to 30 days), remove timeout, kick (sign out on every device), give or remove a rank. |
 | Website builder | Odoo-style visual editor with a live preview, click-a-block editing, hide/reorder sections, a block library (Text, Call to action, Quote, Stats, Notice), five theme presets, colour/font/shape/background controls, desktop/tablet/mobile preview, undo/redo, and save-all. |
 | Activity log | Records registrations, sign-ins, failed and blocked sign-ins, sign-outs, password changes, every moderation action, message removals, ticket events, and website saves. Filter by category, search, paginate, and auto-refresh. |
 
@@ -107,13 +108,13 @@ The preview environment and production environment each have their own database.
 
 ## Using the admin panel
 
-1. Sign in as the owner (or an admin) and open **Admin panel**.
+1. Sign in as the owner and open **Admin panel**. Only the owner can see or use it.
 2. **Overview** shows member, ticket, message, and log counts plus recent activity. It refreshes every 12 seconds.
 3. **Members** — search or filter, then:
    - **Ban**: permanent or 1 hour to 30 days, with an optional reason. Sessions end immediately and sign-in is blocked.
    - **Timeout**: 5 minutes to 30 days. The member can read but cannot post in chat, open tickets, or reply. The reason shows on their account page.
    - **Kick**: ends every session at once; the member can sign in again unless banned or timed out.
-   - **Make admin / Remove admin**: owner only.
+   - **Rank**: pick one of the 10 ranks, or leave it empty to remove the rank.
 4. **Tickets** lists every ticket with status filters, the full thread, reply box, and status/priority controls.
 5. **Website builder** is a three-panel visual editor:
    - **Left:** switch pages, see the section outline for the current page, drag sections to reorder, click the eye to hide or show a section, add new blocks from the block library, and open Theme & style, Header & menu, or Footer.

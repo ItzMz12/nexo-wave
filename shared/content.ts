@@ -5,7 +5,7 @@
 
 export type PageKey = 'home' | 'info' | 'support' | 'chat';
 export type BlockTone = 'default' | 'soft' | 'accent' | 'plain';
-export type CustomBlockType = 'text' | 'banner' | 'quote' | 'stats' | 'notice';
+export type CustomBlockType = 'text' | 'banner' | 'quote' | 'stats' | 'notice' | 'image' | 'list';
 
 export interface SectionSetting {
   id: string;
@@ -23,9 +23,20 @@ export interface CustomBlock {
   buttonLabel: string;
   buttonHref: string;
   author: string;
+  imageUrl: string;
+  imageAlt: string;
   items: { value: string; label: string }[];
   tone: BlockTone;
   align: 'left' | 'center';
+}
+
+export function isSafeImageUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const url = value.trim();
+  if (!url) return false;
+  if (/^https?:\/\/[^\s]+$/i.test(url)) return true;
+  if (/^data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,[a-z0-9+/=]+$/i.test(url)) return true;
+  return false;
 }
 
 export interface PageLayout {
@@ -181,6 +192,8 @@ export const CUSTOM_BLOCK_TYPES: {
   { type: 'quote', label: 'Quote', description: 'A highlighted quote with an author.', icon: 'quote' },
   { type: 'stats', label: 'Stats', description: 'Two to four short numbers or facts.', icon: 'bar-chart' },
   { type: 'notice', label: 'Notice', description: 'A short announcement box.', icon: 'info' },
+  { type: 'image', label: 'Image', description: 'A picture with an optional heading, text, and button.', icon: 'image' },
+  { type: 'list', label: 'Service list', description: 'A numbered list of services or items.', icon: 'list' },
 ];
 
 export const CUSTOM_BLOCK_LIMIT = 8;
@@ -196,6 +209,8 @@ export function createCustomBlock(type: CustomBlockType, id: string): CustomBloc
     buttonLabel: 'Learn more',
     buttonHref: '/info',
     author: 'Nexo Wave team',
+    imageUrl: '',
+    imageAlt: '',
     items: [
       { value: 'One place', label: 'Everything your community needs' },
       { value: 'Always open', label: 'Read, write, and get help any time' },
@@ -218,6 +233,29 @@ export function createCustomBlock(type: CustomBlockType, id: string): CustomBloc
       eyebrow: '',
       title: 'Heads up',
       text: 'Add a short note for visitors. Keep it clear and useful.',
+    };
+  }
+  if (type === 'image') {
+    return {
+      ...base,
+      eyebrow: '',
+      title: 'Add a picture',
+      text: 'Paste an image link in the panel on the right, or upload a picture from your device.',
+      buttonLabel: '',
+      imageAlt: 'Picture on the page',
+    };
+  }
+  if (type === 'list') {
+    return {
+      ...base,
+      eyebrow: 'What we offer',
+      title: 'Our services',
+      text: 'Add or remove items in the panel on the right.',
+      items: [
+        { value: '01', label: 'Paid Promotion' },
+        { value: '02', label: 'Discord / Minecraft Management' },
+        { value: '03', label: 'Thumbnail Making' },
+      ],
     };
   }
   if (type === 'banner') {
@@ -271,50 +309,19 @@ export const DEFAULT_LAYOUT: PageLayouts = {
   },
 };
 
-const TONES: BlockTone[] = ['default', 'soft', 'accent', 'plain'];
-
-/** Return a safe, complete layout for one page even if saved data is old or partial. */
-export function resolvePageLayout(saved: Partial<Record<PageKey, PageLayout>> | undefined, page: PageKey): PageLayout {
-  const defaults = DEFAULT_LAYOUT[page];
-  const source = saved?.[page];
-  const rawSections = Array.isArray(source?.sections) ? source!.sections : [];
-  const ordered: SectionSetting[] = [];
-  for (const item of rawSections) {
-    const known = defaults.sections.find((entry) => entry.id === item?.id);
-    if (!known || ordered.some((entry) => entry.id === known.id)) continue;
-    ordered.push({
-      ...known,
-      ...item,
-      tone: TONES.includes(item.tone) ? item.tone : known.tone,
-      visible: item.visible !== false,
-    });
-  }
-  for (const known of defaults.sections) {
-    if (!ordered.some((entry) => entry.id === known.id)) ordered.push({ ...known });
-  }
-  const custom = (Array.isArray(source?.custom) ? source!.custom : [])
-    .filter((block) => block && typeof block.id === 'string' && block.id.length > 0 && block.id.length <= 80)
-    .slice(0, CUSTOM_BLOCK_LIMIT + 4)
-    .map((block) => ({
-      ...block,
-      items: Array.isArray(block.items) ? block.items.slice(0, MAX_CUSTOM_STATS) : [],
-      tone: TONES.includes(block.tone) ? block.tone : 'default',
-      align: (block.align === 'center' ? 'center' : 'left') as CustomBlock['align'],
-    }));
-  return { sections: ordered, custom };
-}
-
 export const DEFAULT_CONTENT = {
   site: {
     brand: {
       name: 'Nexo Wave',
-      mark: 'N',
-      kicker: 'community hub',
-      tagline: 'Community, support, and good conversation — all in one place.',
+      mark: 'NW',
+      kicker: 'staff & services for creators',
+      tagline: 'Staff and services for creators — paid promotion, Discord and Minecraft management, development, thumbnails, animation, voiceovers, and more.',
       announcementEnabled: true,
-      announcement: 'Welcome to Nexo Wave — pull up a seat and say hello.',
-      supportEmail: 'support@nexowave.example',
-      footerText: '© 2026 Nexo Wave. Made for good conversation.',
+      announcement: 'NexoWave is open for work. Join our Discord server to get started.',
+      supportEmail: '',
+      discordUrl: 'https://discord.gg/rKMxP38jrx',
+      discordLabel: 'Join our Discord',
+      footerText: '© 2026 Nexo Wave. Staff and services for creators.',
       accent: '#18c4b0',
     },
     nav: {
@@ -331,97 +338,111 @@ export const DEFAULT_CONTENT = {
     footer: {
       exploreTitle: 'Explore',
       spaceTitle: 'Your space',
-      badge: 'Built for good conversation',
+      badge: 'Built for creators',
     },
   },
   home: {
     hero: {
-      eyebrow: 'A place to connect and be heard',
-      title: 'Ride the wave.',
-      highlight: 'Find your people.',
+      eyebrow: 'Staff and services for creators',
+      title: 'NexoWave Is A Service',
+      highlight: 'Built For Creators.',
       subtitle:
-        'Nexo Wave brings community chat, real support, and the information you need into one calm, welcoming space.',
-      primaryLabel: 'Create your free account',
-      primaryHref: '/register',
-      secondaryLabel: 'Explore Nexo Wave',
+        'We provide staff to creators and do a lot more: paid promotion, Discord and Minecraft management, freelancing, paid development, database management, thumbnail making, animation, voiceovers, and more.',
+      primaryLabel: 'Join our Discord',
+      primaryHref: 'https://discord.gg/rKMxP38jrx',
+      secondaryLabel: 'See all services',
       secondaryHref: '/info',
-      trustText: 'Chat, support, and updates — together at last.',
+      trustText: 'One server for staff, promotion, development, and creative work.',
     },
     stats: [
-      { value: 'One hub', label: 'Chat, support, and updates together' },
-      { value: 'Real people', label: 'Friendly moderators and a support desk' },
-      { value: 'Always yours', label: 'Every page can be shaped by you' },
+      { value: 'Staff', label: 'Trusted people for your community and projects' },
+      { value: 'Services', label: 'Promotion, management, development, and creative work' },
+      { value: 'Discord', label: 'Join the server and tell us what you need' },
     ],
     featuresIntro: {
-      eyebrow: 'Built around you',
-      title: 'Everything you need, in one steady rhythm',
-      subtitle:
-        'Less jumping between apps. More time spent on the conversations and answers that matter.',
+      eyebrow: 'What we do',
+      title: 'Everything a creator needs, from one team',
+      subtitle: 'NexoWave Is A Service Which Provides Staffs To Creators And Does A Lot Of Other Work Too.',
     },
     features: [
       {
         icon: 'messages',
-        title: 'Community chat',
-        text: 'Drop into the lounge, introduce yourself, and talk with people who share your interests.',
+        title: 'Paid Promotion',
+        text: 'Get your server, channel, or project seen by the right people.',
       },
       {
-        icon: 'life-buoy',
-        title: 'Support tickets',
-        text: 'Need a hand? Send a ticket, follow every reply, and keep the whole conversation in one place.',
+        icon: 'shield',
+        title: 'Discord & Minecraft Management',
+        text: 'Trusted staff to run your server, moderate members, and keep things organised.',
       },
       {
         icon: 'sparkles',
-        title: 'A site you control',
-        text: 'Change the words, colours, rooms, and FAQs from the built-in editor. No code required.',
+        title: 'Thumbnail Making & Animation',
+        text: 'Eye-catching thumbnails, animations, and voiceovers for your content.',
+      },
+      {
+        icon: 'waves',
+        title: 'Freelancing & Paid Development',
+        text: 'Hire skilled developers for websites, bots, plugins, and custom tools.',
+      },
+      {
+        icon: 'life-buoy',
+        title: 'Database Management',
+        text: 'Safe setup, cleanup, and management of your project data.',
+      },
+      {
+        icon: 'book-open',
+        title: 'And a lot more',
+        text: 'Tell us what you need in our Discord server and we will help you find a solution.',
       },
     ],
     stepsIntro: {
       eyebrow: 'How it works',
-      title: 'From hello to handled in three steps',
+      title: 'Get started in three easy steps',
     },
     steps: [
       {
-        title: 'Create your account',
-        text: 'Pick a username and join in seconds. The first account to register becomes the owner.',
+        title: 'Join our Discord server',
+        text: 'Join the NexoWave Discord server and say what you need.',
       },
       {
-        title: 'Join the conversation',
-        text: 'Say hello in the lounge or open a support ticket whenever you need a hand.',
+        title: 'Pick a service or staff member',
+        text: 'Choose promotion, management, development, thumbnails, animation, voiceovers, or another service.',
       },
       {
-        title: 'Shape your space',
-        text: 'The owner and admins can edit every page and manage the community from one panel.',
+        title: 'Get it done',
+        text: 'Our team starts work and keeps you updated until it is finished.',
       },
     ],
     cta: {
       eyebrow: 'Ready when you are',
-      title: 'There is a seat for you on the wave.',
-      text: 'Join the community, start a conversation, or tell us how we can help.',
-      primaryLabel: 'Join Nexo Wave',
-      primaryHref: '/register',
+      title: 'Let NexoWave help you grow.',
+      text: 'Join our Discord server and tell us what you need. NexoWave Is One Of The Best Service Websites For Creators.',
+      primaryLabel: 'Join our Discord',
+      primaryHref: 'https://discord.gg/rKMxP38jrx',
     },
   },
   info: {
-    eyebrow: 'Information',
-    title: 'Everything you need to know',
+    eyebrow: 'Server information',
+    title: 'NexoWave Is A Service',
     intro:
-      'Nexo Wave is more than a chat room. It is a shared home for conversations, help, and updates. Here is how it all fits together.',
+      'NexoWave Is A Service Which Provides Staffs To Creators And Does A Lot Of Other Stuff Like Paid Promotion, Discord/Minecraft Management, Freelancing, Paid Development, Database Management, Thumbnail Making, Animation, Voiceovers, and more.',
     tocTitle: 'On this page',
     helpTitle: 'Need a hand?',
-    helpText: 'The support desk is open whenever you need it.',
+    helpText: 'Join our Discord server or open a support ticket whenever you need help.',
     helpLink: 'Visit support',
     sections: [
       {
-        heading: 'What is Nexo Wave?',
-        body: 'Nexo Wave is a community hub for people who value clear answers and genuine conversation. You can chat with other members, open a support ticket when you need help, and find important information in one place.',
+        heading: 'What is NexoWave?',
+        body: 'NexoWave Is A Service Which Provides Staffs To Creators. We also do a lot of other stuff for creators, streamers, and communities. Join our Discord server and tell us what you need.',
       },
       {
-        heading: 'How it works',
-        body: 'Create a free account with a username, email, and password. Once you are in, join the community chat or open a support ticket from the support page. Every reply stays saved in your account, so you can pick up where you left off.',
+        heading: 'What we offer',
+        body: 'Paid Promotion\nDiscord / Minecraft Management\nFreelancing\nPaid Development\nDatabase Management\nThumbnail Making\nAnimation\nVoiceovers\nAnd more',
       },
       {
-        heading: 'Community guidelines',
-        body: 'Be respectful. No harassment, hate speech, spam, or sharing private information. Moderators can remove messages, pause accounts with a timeout, or ban accounts that break the rules. The owner and admins can see an activity log of moderation actions.',
+        heading: 'Join our Discord server',
+        body: 'Our Discord server is the best place to ask questions, get a price, and start a project. Join here: https://discord.gg/rKMxP38jrx',
       },
       {
         heading: 'Need help?',
@@ -429,10 +450,10 @@ export const DEFAULT_CONTENT = {
       },
     ],
     contact: {
-      eyebrow: 'Still curious?',
-      title: 'Talk to a real person',
-      text: 'Send us a ticket and we will get back to you as soon as we can. You can also reach us by email.',
-      email: 'hello@nexowave.example',
+      eyebrow: 'Ready to start?',
+      title: 'Join the NexoWave Discord server',
+      text: 'Tell us what you need and our team will help you. You can also open a support ticket on this website.',
+      email: '',
       buttonLabel: 'Open the support desk',
     },
   },
@@ -496,6 +517,41 @@ export const DEFAULT_CONTENT = {
   design: DEFAULT_DESIGN,
   layout: DEFAULT_LAYOUT,
 };
+
+const TONES: BlockTone[] = ['default', 'soft', 'accent', 'plain'];
+
+/** Return a safe, complete layout for one page even if saved data is old or partial. */
+export function resolvePageLayout(saved: Partial<Record<PageKey, PageLayout>> | undefined, page: PageKey): PageLayout {
+  const defaults = DEFAULT_LAYOUT[page];
+  const source = saved?.[page];
+  const rawSections = Array.isArray(source?.sections) ? source!.sections : [];
+  const ordered: SectionSetting[] = [];
+  for (const item of rawSections) {
+    const known = defaults.sections.find((entry) => entry.id === item?.id);
+    if (!known || ordered.some((entry) => entry.id === known.id)) continue;
+    ordered.push({
+      ...known,
+      ...item,
+      tone: TONES.includes(item.tone) ? item.tone : known.tone,
+      visible: item.visible !== false,
+    });
+  }
+  for (const known of defaults.sections) {
+    if (!ordered.some((entry) => entry.id === known.id)) ordered.push({ ...known });
+  }
+  const custom = (Array.isArray(source?.custom) ? source!.custom : [])
+    .filter((block) => block && typeof block.id === 'string' && block.id.length > 0 && block.id.length <= 80)
+    .slice(0, CUSTOM_BLOCK_LIMIT + 4)
+    .map((block) => ({
+      ...block,
+      imageUrl: isSafeImageUrl(block.imageUrl) ? (block.imageUrl as string) : '',
+      imageAlt: typeof block.imageAlt === 'string' ? block.imageAlt.slice(0, 120) : '',
+      items: Array.isArray(block.items) ? block.items.slice(0, MAX_CUSTOM_STATS) : [],
+      tone: TONES.includes(block.tone) ? block.tone : 'default',
+      align: (block.align === 'center' ? 'center' : 'left') as CustomBlock['align'],
+    }));
+  return { sections: ordered, custom };
+}
 
 export type ContentMap = typeof DEFAULT_CONTENT;
 export type ContentKey = keyof ContentMap;

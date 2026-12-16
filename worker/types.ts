@@ -36,6 +36,10 @@ export interface UserRow {
   ban_until: string | null;
   created_at: string;
   last_seen_at: string | null;
+  rank?: string | null;
+  display_name?: string | null;
+  bio?: string | null;
+  avatar_url?: string | null;
 }
 
 export interface SessionUser {
@@ -50,6 +54,10 @@ export interface SessionUser {
   ban_until: string | null;
   created_at: string;
   last_seen_at: string | null;
+  rank: string;
+  display_name: string;
+  bio: string;
+  avatar_url: string;
 }
 
 export type AppEnv = {

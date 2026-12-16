@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { isSafeImageUrl } from '../../shared/content';
 import { logAction, newId, nowIso } from '../db';
 import {
   clearSessionCookie,
@@ -17,6 +18,41 @@ export const authRoutes = new Hono<AppEnv>();
 
 authRoutes.get('/me', (c) => {
   return c.json({ user: c.get('user'), now: nowIso() });
+});
+
+authRoutes.patch('/profile', requireAuth, async (c) => {
+  const user = c.get('user')!;
+  const body = await readBody(c);
+  if (!body) return c.json({ error: 'Invalid request.' }, 400);
+
+  const displayName = typeof body.displayName === 'string' ? body.displayName.replace(/\s+/g, ' ').trim() : '';
+  const bio = typeof body.bio === 'string' ? body.bio.trim() : '';
+  const avatarUrl = typeof body.avatarUrl === 'string' ? body.avatarUrl.trim() : '';
+
+  if (displayName.length > 40) {
+    return c.json({ error: 'Display name must be 40 characters or fewer.' }, 400);
+  }
+  if (bio.length > 300) {
+    return c.json({ error: 'Bio must be 300 characters or fewer.' }, 400);
+  }
+  if (avatarUrl && !isSafeImageUrl(avatarUrl)) {
+    return c.json({ error: 'Avatar must be an http(s) image link or an uploaded image.' }, 400);
+  }
+  if (avatarUrl.startsWith('data:') && avatarUrl.length > 200_000) {
+    return c.json({ error: 'That avatar image is too large. Use an image under 150 KB.' }, 413);
+  }
+
+  const db = c.env.DB;
+  await db
+    .prepare(`UPDATE users SET display_name = ?, bio = ?, avatar_url = ? WHERE id = ?`)
+    .bind(displayName, bio, avatarUrl, user.id)
+    .run();
+
+  const row = await db.prepare(`SELECT * FROM users WHERE id = ?`).bind(user.id).first<UserRow>();
+  if (!row) return c.json({ error: 'Account not found.' }, 404);
+
+  await logAction(db, c, { id: user.id, username: user.username }, 'profile_update', 'user', user.id, null);
+  return c.json({ ok: true, user: toSessionUser(row), message: 'Profile updated.' });
 });
 
 authRoutes.post('/register', async (c) => {

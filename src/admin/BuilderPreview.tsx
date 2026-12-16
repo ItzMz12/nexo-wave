@@ -170,6 +170,11 @@ export function BuilderPreview({
                     <span className="brand-name">{brand.name}</span>
                   </a>
                   <p>{brand.tagline}</p>
+                  {brand.discordUrl && (
+                    <a className="footer-mail" href={brand.discordUrl}>
+                      {brand.discordLabel || 'Join our Discord'}
+                    </a>
+                  )}
                   {brand.supportEmail && (
                     <a className="footer-mail" href={`mailto:${brand.supportEmail}`}>
                       {brand.supportEmail}

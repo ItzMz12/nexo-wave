@@ -1,9 +1,19 @@
 import { ArrowRight, Info, Quote } from 'lucide-react';
 import type { CustomBlock, PageKey, PageLayout } from '../../shared/content';
+import { isSafeImageUrl } from '../../shared/content';
 import { ActionLink } from './ActionLink';
 
 function toneClass(tone: CustomBlock['tone']): string {
   return `block-tone-${tone}`;
+}
+
+function BlockImage({ block }: { block: CustomBlock }) {
+  if (!isSafeImageUrl(block.imageUrl)) return null;
+  return (
+    <figure className="custom-image-figure">
+      <img src={block.imageUrl} alt={block.imageAlt || block.title || 'Website image'} loading="lazy" />
+    </figure>
+  );
 }
 
 export function CustomBlockSection({ block, page }: { block: CustomBlock; page: PageKey }) {
@@ -17,6 +27,7 @@ export function CustomBlockSection({ block, page }: { block: CustomBlock; page: 
           <div className={`cta-panel custom-banner${align}`}>
             <div className="cta-ring cta-ring-one" aria-hidden="true" />
             <div className="cta-ring cta-ring-two" aria-hidden="true" />
+            <BlockImage block={block} />
             {block.eyebrow && <span className="eyebrow">{block.eyebrow}</span>}
             <h2>{block.title}</h2>
             {block.text && <p>{block.text}</p>}
@@ -37,6 +48,7 @@ export function CustomBlockSection({ block, page }: { block: CustomBlock; page: 
       <section className={`section custom-block ${toneClass(block.tone)}`} data-block={dataBlock}>
         <div className="container">
           <figure className={`custom-quote${align}`}>
+            <BlockImage block={block} />
             <Quote size={30} aria-hidden="true" className="custom-quote-icon" />
             {block.eyebrow && <span className="eyebrow">{block.eyebrow}</span>}
             <blockquote>{block.text}</blockquote>
@@ -45,6 +57,58 @@ export function CustomBlockSection({ block, page }: { block: CustomBlock; page: 
               {block.author && <span>{block.author}</span>}
             </figcaption>
           </figure>
+        </div>
+      </section>
+    );
+  }
+
+  if (block.type === 'image') {
+    return (
+      <section className={`section custom-block ${toneClass(block.tone)}`} data-block={dataBlock}>
+        <div className="container">
+          <div className={`custom-image-block${align}`}>
+            {isSafeImageUrl(block.imageUrl) ? (
+              <BlockImage block={block} />
+            ) : (
+              <figure className="custom-image-figure custom-image-empty">
+                <span>No image yet. Add an image link or upload a picture in the editor.</span>
+              </figure>
+            )}
+            {block.eyebrow && <span className="eyebrow">{block.eyebrow}</span>}
+            {block.title && <h2>{block.title}</h2>}
+            {block.text && <p>{block.text}</p>}
+            {block.buttonLabel && (
+              <ActionLink href={block.buttonHref || '#'} className="btn btn-secondary">
+                {block.buttonLabel}
+                <ArrowRight size={16} aria-hidden="true" />
+              </ActionLink>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (block.type === 'list') {
+    const items = block.items ?? [];
+    return (
+      <section className={`section custom-block ${toneClass(block.tone)}`} data-block={dataBlock}>
+        <div className="container">
+          <div className={`custom-list-block${align}`}>
+            {block.eyebrow && <span className="eyebrow">{block.eyebrow}</span>}
+            {block.title && <h2>{block.title}</h2>}
+            {block.text && <p>{block.text}</p>}
+            {items.length > 0 && (
+              <ol className="custom-list">
+                {items.map((item, index) => (
+                  <li key={`${item.label}-${index}`} className="custom-list-row">
+                    <span className="custom-list-value">{item.value || String(index + 1).padStart(2, '0')}</span>
+                    <span className="custom-list-label">{item.label}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
         </div>
       </section>
     );
@@ -96,6 +160,7 @@ export function CustomBlockSection({ block, page }: { block: CustomBlock; page: 
     <section className={`section custom-block ${toneClass(block.tone)}`} data-block={dataBlock}>
       <div className="container">
         <div className={`custom-text-block${align}`}>
+          <BlockImage block={block} />
           {block.eyebrow && <span className="eyebrow">{block.eyebrow}</span>}
           {block.title && <h2>{block.title}</h2>}
           {block.text && <p>{block.text}</p>}

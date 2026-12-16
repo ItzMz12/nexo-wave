@@ -63,6 +63,9 @@ interface MessageRow {
   user_id: string;
   username: string;
   role: Role;
+  rank?: string | null;
+  display_name?: string | null;
+  avatar_url?: string | null;
 }
 
 const REMOVED_MESSAGE = 'This message was removed by a moderator.';
@@ -75,14 +78,22 @@ function serializeMessage(row: Omit<MessageRow, 'body' | 'deleted_at'> & { body:
     body: row.body,
     createdAt: row.created_at,
     deleted: row.deleted,
-    user: { id: row.user_id, username: row.username, role: row.role },
+    user: {
+      id: row.user_id,
+      username: row.username,
+      role: row.role,
+      rank: row.rank ?? '',
+      displayName: row.display_name ?? '',
+      avatarUrl: row.avatar_url ?? '',
+    },
   };
 }
 
 async function fetchRoomMessages(db: AppEnv['Bindings']['DB'], roomId: string) {
   const result = await db
     .prepare(
-      `SELECT m.id, m.room_id, m.body, m.created_at, m.deleted_at, m.user_id, u.username, u.role
+      `SELECT m.id, m.room_id, m.body, m.created_at, m.deleted_at, m.user_id, u.username, u.role,
+              u.rank, u.display_name, u.avatar_url
        FROM messages m JOIN users u ON u.id = m.user_id
        WHERE m.room_id = ? ORDER BY m.id DESC LIMIT 150`,
     )
@@ -98,6 +109,9 @@ async function fetchRoomMessages(db: AppEnv['Bindings']['DB'], roomId: string) {
       user_id: row.user_id,
       username: row.username,
       role: row.role,
+      rank: row.rank,
+      display_name: row.display_name,
+      avatar_url: row.avatar_url,
       deleted,
     });
   });
@@ -160,6 +174,9 @@ communityRoutes.post('/chat/rooms/:roomId/messages', requireAuth, async (c) => {
         user_id: user.id,
         username: user.username,
         role: user.role,
+        rank: user.rank,
+        display_name: user.display_name,
+        avatar_url: user.avatar_url,
         deleted: false,
       }),
     },

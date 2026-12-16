@@ -2,7 +2,8 @@ import { Hono } from 'hono';
 import { CONTENT_KEYS, DEFAULT_CONTENT, mergeContent } from '../../shared/content';
 import type { ContentKey } from '../../shared/content';
 import { clearExpiredModeration, countRows, logAction, nowIso } from '../db';
-import { isStaff, isValidId, isValidUuid, readBody } from '../lib';
+import { canonicalRank } from '../../shared/ranks';
+import { isValidId, isValidUuid, readBody } from '../lib';
 import type { AppEnv, Role, UserRow } from '../types';
 
 export const adminRoutes = new Hono<AppEnv>();
@@ -38,7 +39,7 @@ function serializeLog(row: LogRow) {
 }
 
 const LOG_CATEGORIES: Record<string, string[]> = {
-  auth: ['register', 'login', 'login_failed', 'login_banned', 'logout', 'password_change'],
+  auth: ['register', 'login', 'login_failed', 'login_banned', 'logout', 'password_change', 'profile_update'],
   moderation: [
     'user_ban',
     'user_unban',
@@ -47,6 +48,7 @@ const LOG_CATEGORIES: Record<string, string[]> = {
     'user_kick',
     'user_promote',
     'user_demote',
+    'user_rank',
     'message_delete',
   ],
   tickets: ['ticket_create', 'ticket_reply', 'ticket_status'],
@@ -64,7 +66,7 @@ adminRoutes.get('/stats', async (c) => {
 
   const [users, admins, banned, timedOut, messages, openTickets, totalTickets, logs] = await Promise.all([
     countRows(db, `SELECT COUNT(*) AS count FROM users`),
-    countRows(db, `SELECT COUNT(*) AS count FROM users WHERE role IN ('owner', 'admin')`),
+    countRows(db, `SELECT COUNT(*) AS count FROM users WHERE role = 'owner'`),
     countRows(db, `SELECT COUNT(*) AS count FROM users WHERE status = 'banned'`),
     countRows(db, `SELECT COUNT(*) AS count FROM users WHERE timeout_until IS NOT NULL AND timeout_until > ?`, now),
     countRows(db, `SELECT COUNT(*) AS count FROM messages WHERE deleted_at IS NULL`),
@@ -102,6 +104,10 @@ interface AdminUserRow {
   ban_until: string | null;
   created_at: string;
   last_seen_at: string | null;
+  rank: string | null;
+  display_name: string | null;
+  bio: string | null;
+  avatar_url: string | null;
   message_count: number;
   ticket_count: number;
 }
@@ -112,7 +118,7 @@ adminRoutes.get('/users', async (c) => {
   const result = await db
     .prepare(
       `SELECT u.id, u.username, u.email, u.role, u.status, u.timeout_until, u.timeout_reason, u.ban_reason,
-              u.ban_until, u.created_at, u.last_seen_at,
+              u.ban_until, u.created_at, u.last_seen_at, u.rank, u.display_name, u.bio, u.avatar_url,
               (SELECT COUNT(*) FROM messages m WHERE m.user_id = u.id AND m.deleted_at IS NULL) AS message_count,
               (SELECT COUNT(*) FROM tickets t WHERE t.user_id = u.id) AS ticket_count
        FROM users u
@@ -134,6 +140,10 @@ adminRoutes.get('/users', async (c) => {
       banUntil: row.ban_until,
       createdAt: row.created_at,
       lastSeenAt: row.last_seen_at,
+      rank: row.rank ?? '',
+      displayName: row.display_name ?? '',
+      bio: row.bio ?? '',
+      avatarUrl: row.avatar_url ?? '',
       messageCount: Number(row.message_count ?? 0),
       ticketCount: Number(row.ticket_count ?? 0),
     })),
@@ -141,8 +151,8 @@ adminRoutes.get('/users', async (c) => {
 });
 
 /**
- * Moderation actions: ban, unban, timeout, untimeout, kick, promote, demote.
- * The owner is protected. Admins can only moderate regular members.
+ * Moderation actions: ban, unban, timeout, untimeout, kick, rank.
+ * Only the owner can open the admin panel and use these actions. The owner account is protected.
  */
 adminRoutes.post('/users/:id/action', async (c) => {
   const actor = c.get('user')!;
@@ -161,9 +171,6 @@ adminRoutes.post('/users/:id/action', async (c) => {
 
   if (target.role === 'owner') {
     return c.json({ error: 'The owner account is protected and cannot be moderated.' }, 400);
-  }
-  if (actor.role === 'admin' && target.role !== 'user') {
-    return c.json({ error: 'Admins can only moderate regular members.' }, 403);
   }
   if (target.id === actor.id) {
     return c.json({ error: 'You cannot moderate your own account.' }, 400);
@@ -265,27 +272,23 @@ adminRoutes.post('/users/:id/action', async (c) => {
       break;
     }
 
-    case 'promote': {
-      if (actor.role !== 'owner') return c.json({ error: 'Only the owner can change staff roles.' }, 403);
-      if (target.role !== 'user') return c.json({ error: 'This member is already a staff member.' }, 400);
-      await db.prepare(`UPDATE users SET role = 'admin' WHERE id = ?`).bind(target.id).run();
-      await logAction(db, c, actorRef, 'user_promote', 'user', target.id, {
+    case 'rank': {
+      if (actor.role !== 'owner') {
+        return c.json({ error: 'Only the owner can give ranks.' }, 403);
+      }
+      if (typeof body.rank !== 'string') return c.json({ error: 'Choose one of the 10 ranks or leave it empty.' }, 400);
+      const rank = canonicalRank(body.rank);
+      if (body.rank.trim() && !rank) {
+        return c.json({ error: 'Choose one of the 10 ranks. Leave the rank empty to remove it.' }, 400);
+      }
+      await db.prepare(`UPDATE users SET rank = ? WHERE id = ?`).bind(rank, target.id).run();
+      await logAction(db, c, actorRef, 'user_rank', 'user', target.id, {
         username: target.username,
-        role: 'admin',
+        rank: rank || null,
       });
-      message = `@${target.username} is now an admin.`;
-      break;
-    }
-
-    case 'demote': {
-      if (actor.role !== 'owner') return c.json({ error: 'Only the owner can change staff roles.' }, 403);
-      if (target.role !== 'admin') return c.json({ error: 'This member is not an admin.' }, 400);
-      await db.prepare(`UPDATE users SET role = 'user' WHERE id = ?`).bind(target.id).run();
-      await logAction(db, c, actorRef, 'user_demote', 'user', target.id, {
-        username: target.username,
-        role: 'user',
-      });
-      message = `@${target.username} is now a regular member.`;
+      message = rank
+        ? `@${target.username} is now a ${rank}.`
+        : `The rank for @${target.username} was removed.`;
       break;
     }
 

@@ -1,23 +1,24 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
+  Award,
   Ban,
   Clock3,
   LogOut,
   RefreshCw,
   Search,
   ShieldCheck,
-  ShieldMinus,
   UserRound,
   Users,
   X,
 } from 'lucide-react';
+import { RANK_PRESETS } from '../../shared/ranks';
 import { api, errorMessage, type AdminUser } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatDate, formatDateTime, formatUntil, roleLabel, timeAgo } from '../lib/format';
 import { useToast } from '../components/Toast';
-import { Avatar, Badge, Modal, Notice, Spinner } from '../components/ui';
+import { Avatar, Badge, Modal, Notice, RankTag, Spinner } from '../components/ui';
 
-type ActionType = 'ban' | 'timeout' | 'kick' | 'promote' | 'demote';
+type ActionType = 'ban' | 'timeout' | 'kick' | 'rank';
 type EffectiveStatus = 'active' | 'timed_out' | 'banned';
 
 function effectiveStatus(user: AdminUser): EffectiveStatus {
@@ -62,6 +63,7 @@ export function UsersPanel() {
   const [actionState, setActionState] = useState<{ type: ActionType; target: AdminUser } | null>(null);
   const [reason, setReason] = useState('');
   const [duration, setDuration] = useState('0');
+  const [rankInput, setRankInput] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [rowBusyId, setRowBusyId] = useState<string | null>(null);
@@ -92,7 +94,13 @@ export function UsersPanel() {
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return users.filter((member) => {
-      if (query && !member.username.toLowerCase().includes(query) && !member.email.toLowerCase().includes(query)) {
+      if (
+        query &&
+        !member.username.toLowerCase().includes(query) &&
+        !member.email.toLowerCase().includes(query) &&
+        !(member.displayName || '').toLowerCase().includes(query) &&
+        !(member.rank || '').toLowerCase().includes(query)
+      ) {
         return false;
       }
       if (roleFilter !== 'all' && member.role !== roleFilter) return false;
@@ -113,6 +121,7 @@ export function UsersPanel() {
     setActionState({ type, target });
     setReason('');
     setDuration(type === 'ban' ? '0' : type === 'timeout' ? '60' : '');
+    setRankInput(type === 'rank' ? (target.rank || '') : '');
     setActionError(null);
   };
 
@@ -147,6 +156,7 @@ export function UsersPanel() {
     if (reason.trim()) payload.reason = reason.trim();
     if (type === 'ban') payload.hours = Number(duration);
     if (type === 'timeout') payload.minutes = Number(duration);
+    if (type === 'rank') payload.rank = rankInput.trim();
     try {
       const data = await api<{ message: string }>(`/admin/users/${target.id}/action`, {
         method: 'POST',
@@ -195,20 +205,13 @@ export function UsersPanel() {
         confirmClass = 'btn btn-primary';
         confirmIcon = <LogOut size={15} aria-hidden="true" />;
         break;
-      case 'promote':
-        modalTitle = `Make ${name} an admin?`;
+      case 'rank':
+        modalTitle = `Set a rank for ${name}`;
         modalDescription =
-          'Admins can moderate members, answer tickets, edit every page, and review the activity log. They cannot change staff roles or moderate the owner.';
-        confirmLabel = 'Make admin';
+          'Pick one of the 10 ranks. The rank shows on the member profile and next to their chat messages.';
+        confirmLabel = 'Save rank';
         confirmClass = 'btn btn-primary';
-        confirmIcon = <ShieldCheck size={15} aria-hidden="true" />;
-        break;
-      case 'demote':
-        modalTitle = `Remove the admin role from ${name}?`;
-        modalDescription = 'They will become a regular member and lose access to the admin panel right away.';
-        confirmLabel = 'Remove admin';
-        confirmClass = 'btn btn-warn';
-        confirmIcon = <ShieldMinus size={15} aria-hidden="true" />;
+        confirmIcon = <Award size={15} aria-hidden="true" />;
         break;
     }
   }
@@ -218,7 +221,7 @@ export function UsersPanel() {
       <div className="panel-head">
         <div>
           <h2>Members</h2>
-          <p>Ban, time out, or sign members out. The owner account is protected. Admins can only moderate regular members.</p>
+          <p>Owner only. Ban, time out, sign members out, or give one of the 10 ranks. The owner account is protected.</p>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadUsers(true)} disabled={refreshing}>
           <RefreshCw size={15} className={refreshing ? 'spin' : ''} aria-hidden="true" /> Refresh
@@ -315,8 +318,7 @@ export function UsersPanel() {
                   const status = effectiveStatus(member);
                   const self = member.id === actor?.id;
                   const protectedOwner = member.role === 'owner';
-                  const adminBlocked = actor?.role === 'admin' && member.role !== 'user';
-                  const canAct = !self && !protectedOwner && !adminBlocked;
+                  const canAct = !self && !protectedOwner;
                   const rowBusy = rowBusyId === member.id;
                   const online = isOnline(member);
 
@@ -324,10 +326,11 @@ export function UsersPanel() {
                     <tr key={member.id} className={status === 'banned' ? 'row-banned' : undefined}>
                       <td>
                         <div className="member-cell">
-                          <Avatar name={member.username} size="md" />
+                          <Avatar name={member.username} src={member.avatarUrl || ''} size="md" />
                           <div>
                             <div className="member-name">
-                              <strong>{member.username}</strong>
+                              <strong>{member.displayName || member.username}</strong>
+                              {member.displayName && <span className="member-handle">@{member.username}</span>}
                               {self && <Badge tone="neutral">You</Badge>}
                               {online && <span className="online-pill">Online</span>}
                             </div>
@@ -340,9 +343,12 @@ export function UsersPanel() {
                         </div>
                       </td>
                       <td>
-                        <Badge tone={member.role === 'owner' ? 'accent' : member.role === 'admin' ? 'violet' : 'neutral'}>
-                          {roleLabel(member.role)}
-                        </Badge>
+                        <div className="role-cell">
+                          <Badge tone={member.role === 'owner' ? 'accent' : member.role === 'admin' ? 'violet' : 'neutral'}>
+                            {roleLabel(member.role)}
+                          </Badge>
+                          <RankTag rank={member.rank} />
+                        </div>
                       </td>
                       <td>
                         <div className="status-cell">
@@ -437,26 +443,14 @@ export function UsersPanel() {
                             >
                               <LogOut size={14} aria-hidden="true" /> Kick
                             </button>
-                            {actor?.role === 'owner' && member.role === 'user' && (
-                              <button
-                                type="button"
-                                className="btn btn-secondary btn-xs"
-                                onClick={() => openAction('promote', member)}
-                                title={`Make @${member.username} an admin`}
-                              >
-                                <ShieldCheck size={14} aria-hidden="true" /> Make admin
-                              </button>
-                            )}
-                            {actor?.role === 'owner' && member.role === 'admin' && (
-                              <button
-                                type="button"
-                                className="btn btn-secondary btn-xs"
-                                onClick={() => openAction('demote', member)}
-                                title={`Remove the admin role from @${member.username}`}
-                              >
-                                <ShieldMinus size={14} aria-hidden="true" /> Remove admin
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-xs"
+                              onClick={() => openAction('rank', member)}
+                              title={`Set a rank for @${member.username}`}
+                            >
+                              <Award size={14} aria-hidden="true" /> Rank
+                            </button>
                           </div>
                         )}
                       </td>
@@ -508,7 +502,30 @@ export function UsersPanel() {
           </div>
         )}
 
-        {actionState && actionState.type !== 'promote' && actionState.type !== 'demote' && (
+        {actionState?.type === 'rank' && (
+          <div className="field">
+            <label>Pick a rank</label>
+            <div className="rank-preset-row">
+              {RANK_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={`rank-preset-chip${rankInput.trim().toLowerCase() === preset.label.toLowerCase() ? ' active' : ''}`}
+                  onClick={() => setRankInput(preset.label)}
+                  disabled={busy}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+            <p className="field-hint">
+              {rankInput.trim() ? `Selected: ${rankInput.trim()}` : 'No rank selected. Saving removes the rank.'}
+            </p>
+          </div>
+        )}
+
+        {actionState &&
+          actionState.type !== 'rank' && (
           <div className="field">
             <label htmlFor="action-reason">
               Reason <span className="optional">(optional)</span>
@@ -529,12 +546,6 @@ export function UsersPanel() {
 
         {actionState?.type === 'kick' && (
           <Notice tone="info">The member is signed out immediately. Their messages, tickets, and account stay intact.</Notice>
-        )}
-        {actionState?.type === 'promote' && (
-          <Notice tone="info">You can remove this role later from the same row in the members table.</Notice>
-        )}
-        {actionState?.type === 'demote' && (
-          <Notice tone="info">Their content and tickets stay intact. Only admin access is removed.</Notice>
         )}
 
         {actionError && (

@@ -37,7 +37,7 @@ export function Layout() {
     };
   }, [menuOpen]);
 
-  const staff = user && (user.role === 'owner' || user.role === 'admin');
+  const staff = user?.role === 'owner';
   const mark = (brand.mark || brand.name.charAt(0) || 'N').slice(0, 2);
 
   const links = [
@@ -95,8 +95,8 @@ export function Layout() {
                   </Link>
                 )}
                 <Link to="/account" className="user-chip" title={nav.account}>
-                  <Avatar name={user.username} size="sm" />
-                  <span className="user-chip-name">{user.username}</span>
+                  <Avatar name={user.username} src={user.avatar_url} size="sm" />
+                  <span className="user-chip-name">{user.display_name || user.username}</span>
                 </Link>
                 <button type="button" className="icon-btn" onClick={handleLogout} aria-label={nav.logout} title={nav.logout}>
                   <LogOut size={17} aria-hidden="true" />
@@ -153,7 +153,7 @@ export function Layout() {
                     </span>
                     <span>
                       <strong>{nav.admin}</strong>
-                      <small>{user.role === 'owner' ? 'Owner tools' : 'Staff tools'}</small>
+                      <small>Owner tools</small>
                     </span>
                   </Link>
                 )}
@@ -190,6 +190,12 @@ export function Layout() {
               <span className="brand-name">{brand.name}</span>
             </Link>
             <p>{brand.tagline}</p>
+            {brand.discordUrl && (
+              <a className="footer-mail" href={brand.discordUrl} target="_blank" rel="noreferrer">
+                <UserRound size={15} aria-hidden="true" />
+                {brand.discordLabel || 'Join our Discord'}
+              </a>
+            )}
             {brand.supportEmail && (
               <a className="footer-mail" href={`mailto:${brand.supportEmail}`}>
                 <Mail size={15} aria-hidden="true" />

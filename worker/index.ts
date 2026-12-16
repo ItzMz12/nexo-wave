@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { ensureDb, nowIso } from './db';
-import { requireAuth, requireStaff, sameOriginWrites, withAuth } from './lib';
+import { requireAuth, requireOwner, sameOriginWrites, withAuth } from './lib';
 import { adminRoutes } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { communityRoutes } from './routes/community';
@@ -28,7 +28,7 @@ app.use('/api/*', withAuth);
 app.get('/api/health', (c) => c.json({ ok: true, name: 'Nexo Wave', now: nowIso() }));
 app.route('/api/auth', authRoutes);
 app.route('/api', communityRoutes);
-app.use('/api/admin/*', requireAuth, requireStaff);
+app.use('/api/admin/*', requireAuth, requireOwner);
 app.route('/api/admin', adminRoutes);
 app.all('/api/*', (c) => c.json({ error: 'API route not found.' }, 404));
 

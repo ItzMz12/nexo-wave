@@ -26,10 +26,10 @@ import {
 } from '../lib/api';
 import { isTimedOut, useAuth } from '../lib/auth';
 import { useContent } from '../lib/content';
-import { formatDay, formatTime, formatUntil, roleLabel } from '../lib/format';
+import { displayName as memberName, formatDay, formatTime, formatUntil, roleLabel } from '../lib/format';
 import { useToast } from '../components/Toast';
 import { CustomBlocks } from '../components/CustomBlocks';
-import { Avatar, Badge, Modal, Notice, Spinner } from '../components/ui';
+import { Avatar, Badge, Modal, Notice, RankTag, Spinner } from '../components/ui';
 import { resolvePageLayout } from '../../shared/content';
 
 const REMOVED_MESSAGE = 'This message was removed by a moderator.';
@@ -157,7 +157,7 @@ export function ChatPage() {
   if (!user) return null;
 
   const activeRoom = rooms.find((room) => room.id === activeRoomId) ?? null;
-  const staff = user.role === 'owner' || user.role === 'admin';
+  const staff = user.role === 'owner';
   const staffOnly = activeRoom?.post_role === 'staff' && !staff;
   const timedOut = isTimedOut(user);
   const canPost = !staffOnly && !timedOut && Boolean(activeRoom);
@@ -331,10 +331,10 @@ export function ChatPage() {
               )}
 
               <div className="chat-user-card">
-                <Avatar name={user.username} size="sm" />
+                <Avatar name={user.username} src={user.avatar_url} size="sm" />
                 <div>
-                  <strong>{user.username}</strong>
-                  <small>{roleLabel(user.role)}</small>
+                  <strong>{user.display_name || user.username}</strong>
+                  <small>{user.rank || roleLabel(user.role)}</small>
                 </div>
               </div>
             </aside>
@@ -396,7 +396,7 @@ export function ChatPage() {
                     const showDay = day !== lastDay;
                     lastDay = day;
                     const mine = message.user.id === user.id;
-                    const staffMessage = message.user.role !== 'user';
+                    const staffMessage = message.user.role === 'owner';
 
                     return (
                       <Fragment key={message.id}>
@@ -412,15 +412,16 @@ export function ChatPage() {
                           </div>
                         ) : (
                           <div className={`chat-msg${mine ? ' own' : ''}`}>
-                            <Avatar name={message.user.username} size="sm" />
+                            <Avatar
+                              name={message.user.username}
+                              src={message.user.avatarUrl || ''}
+                              size="sm"
+                            />
                             <div className="chat-msg-main">
                               <div className="chat-msg-meta">
-                                <strong>{message.user.username}</strong>
-                                {staffMessage && (
-                                  <span className={`chat-role-tag${message.user.role === 'owner' ? ' owner' : ''}`}>
-                                    {message.user.role === 'owner' ? 'Owner' : 'Staff'}
-                                  </span>
-                                )}
+                                <strong>{message.user.displayName || message.user.username}</strong>
+                                {staffMessage && <span className="chat-role-tag owner">Owner</span>}
+                                <RankTag rank={message.user.rank} />
                                 <time dateTime={message.createdAt}>{formatTime(message.createdAt)}</time>
                               </div>
                               <div className="chat-bubble-wrap">
@@ -543,8 +544,8 @@ export function ChatPage() {
         {deleteTarget && (
           <div className="delete-preview">
             <div className="delete-preview-head">
-              <Avatar name={deleteTarget.user.username} size="sm" />
-              <strong>{deleteTarget.user.username}</strong>
+              <Avatar name={deleteTarget.user.username} src={deleteTarget.user.avatarUrl || ''} size="sm" />
+              <strong>{memberName(deleteTarget.user)}</strong>
               <time>{formatTime(deleteTarget.createdAt)}</time>
             </div>
             <p>

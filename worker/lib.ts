@@ -143,11 +143,16 @@ export function toSessionUser(row: UserRow): SessionUser {
     ban_until: row.ban_until,
     created_at: row.created_at,
     last_seen_at: row.last_seen_at,
+    rank: row.rank ?? '',
+    display_name: row.display_name ?? '',
+    bio: row.bio ?? '',
+    avatar_url: row.avatar_url ?? '',
   };
 }
 
 const SESSION_QUERY = `SELECT s.token_hash, u.id, u.username, u.email, u.password_hash, u.role, u.status,
-  u.timeout_until, u.timeout_reason, u.ban_reason, u.ban_until, u.created_at, u.last_seen_at
+  u.timeout_until, u.timeout_reason, u.ban_reason, u.ban_until, u.created_at, u.last_seen_at,
+  u.rank, u.display_name, u.bio, u.avatar_url
   FROM sessions s JOIN users u ON u.id = s.user_id
   WHERE s.token_hash = ? AND s.expires_at > ?`;
 
@@ -211,15 +216,6 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
   await next();
 });
 
-export const requireStaff = createMiddleware<AppEnv>(async (c, next) => {
-  const user = c.get('user');
-  if (!user) return c.json({ error: 'Please sign in to continue.', code: 'UNAUTHORIZED' }, 401);
-  if (user.role !== 'owner' && user.role !== 'admin') {
-    return c.json({ error: 'You do not have access to this area.', code: 'FORBIDDEN' }, 403);
-  }
-  await next();
-});
-
 export const requireOwner = createMiddleware<AppEnv>(async (c, next) => {
   const user = c.get('user');
   if (!user) return c.json({ error: 'Please sign in to continue.', code: 'UNAUTHORIZED' }, 401);
@@ -252,8 +248,9 @@ export const sameOriginWrites = createMiddleware<AppEnv>(async (c, next) => {
   await next();
 });
 
+/** Admin tools and moderation belong to the owner only. */
 export function isStaff(user: SessionUser): boolean {
-  return user.role === 'owner' || user.role === 'admin';
+  return user.role === 'owner';
 }
 
 export function isTimedOut(user: Pick<SessionUser, 'timeout_until'>): boolean {

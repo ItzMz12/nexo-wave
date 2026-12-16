@@ -17,7 +17,11 @@ const SCHEMA = [
     ban_reason TEXT,
     ban_until TEXT,
     created_at TEXT NOT NULL,
-    last_seen_at TEXT
+    last_seen_at TEXT,
+    rank TEXT NOT NULL DEFAULT '',
+    display_name TEXT NOT NULL DEFAULT '',
+    bio TEXT NOT NULL DEFAULT '',
+    avatar_url TEXT NOT NULL DEFAULT ''
   )`,
   `CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
@@ -87,7 +91,60 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS idx_ticket_messages_ticket ON ticket_messages(ticket_id, id)`,
   `CREATE INDEX IF NOT EXISTS idx_logs_created ON audit_logs(created_at)`,
   `CREATE INDEX IF NOT EXISTS idx_logs_action ON audit_logs(action)`,
+  `CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  )`,
 ];
+
+/** Columns added after the first release. Existing databases get them with ALTER TABLE. */
+const ADDED_COLUMNS: { name: string; sql: string }[] = [
+  { name: 'rank', sql: `ALTER TABLE users ADD COLUMN rank TEXT NOT NULL DEFAULT ''` },
+  { name: 'display_name', sql: `ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''` },
+  { name: 'bio', sql: `ALTER TABLE users ADD COLUMN bio TEXT NOT NULL DEFAULT ''` },
+  { name: 'avatar_url', sql: `ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''` },
+];
+
+/**
+ * Version of the default website text. Bump this when the default copy changes.
+ * These keys are replaced once per version, even if staff saved that page before,
+ * so the new server information reaches the live site.
+ */
+const CONTENT_VERSION = '3';
+const CONTENT_REFRESH_KEYS: { key: string; value: unknown }[] = [
+  { key: 'info', value: DEFAULT_CONTENT.info },
+];
+
+async function migrate(db: D1Database): Promise<void> {
+  for (const column of ADDED_COLUMNS) {
+    try {
+      await db.prepare(column.sql).run();
+    } catch {
+      // The column already exists. Safe to ignore.
+    }
+  }
+
+  const versionRow = await db.prepare(`SELECT value FROM meta WHERE key = 'content_version'`).first<{ value: string }>();
+  if (versionRow?.value === CONTENT_VERSION) return;
+
+  const now = new Date().toISOString();
+  for (const item of CONTENT_REFRESH_KEYS) {
+    await db
+      .prepare(
+        `INSERT INTO content (key, value, updated_at, updated_by) VALUES (?, ?, ?, 'system')
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = 'system'`,
+      )
+      .bind(item.key, JSON.stringify(item.value), now)
+      .run();
+  }
+  await db
+    .prepare(
+      `INSERT INTO meta (key, value) VALUES ('content_version', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    )
+    .bind(CONTENT_VERSION)
+    .run();
+}
 
 async function init(db: D1Database): Promise<void> {
   const now = new Date().toISOString();
@@ -115,6 +172,7 @@ async function init(db: D1Database): Promise<void> {
     );
   });
   await db.batch(seeds);
+  await migrate(db);
 }
 
 /** Create tables and seed defaults once per worker instance. Safe to call often. */

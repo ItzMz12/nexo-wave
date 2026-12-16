@@ -1,16 +1,20 @@
+import { useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
   Copy,
   Eye,
   EyeOff,
+  Image as ImageIcon,
   Palette,
   PencilLine,
   Plus,
   RotateCcw,
   Sparkles,
   Trash2,
+  Upload,
 } from 'lucide-react';
+import { imageFileToDataUrl } from '../lib/image';
 import {
   CUSTOM_BLOCK_TYPES,
   DEFAULT_CONTENT,
@@ -31,7 +35,7 @@ import {
 /* Schema types                                                        */
 /* ------------------------------------------------------------------ */
 
-type FieldKind = 'text' | 'textarea' | 'select' | 'toggle' | 'color' | 'range';
+type FieldKind = 'text' | 'textarea' | 'select' | 'toggle' | 'color' | 'range' | 'image';
 
 interface FieldDef {
   key: string;
@@ -120,6 +124,13 @@ const color = (key: string, label: string, hint?: string): FieldDef => ({
   hint,
 });
 
+const image = (key: string, label: string, hint?: string): FieldDef => ({
+  key,
+  label,
+  kind: 'image',
+  hint: hint ?? 'Paste an image link, or upload a picture from your device. Uploads are shrunk to fit.',
+});
+
 const ICON_OPTIONS = [
   { value: 'messages', label: 'Chat bubbles' },
   { value: 'life-buoy', label: 'Life buoy' },
@@ -196,6 +207,11 @@ const SPECS: Record<string, BlockSpec> = {
           }),
           toggle('brand.announcementEnabled', 'Show the announcement bar', 'Turn this off to hide the strip without deleting its text.'),
           area('brand.announcement', 'Announcement text', { rows: 2, max: 200 }),
+          f('brand.discordUrl', 'Discord invite link', {
+            max: 200,
+            hint: 'Shown in the footer and on the Information page. Leave empty to hide the Discord link.',
+          }),
+          f('brand.discordLabel', 'Discord link label', { max: 40 }),
         ],
       },
       {
@@ -550,6 +566,81 @@ const SPECS: Record<string, BlockSpec> = {
 /* Field and list controls                                             */
 /* ------------------------------------------------------------------ */
 
+function ImageField({
+  field,
+  value,
+  onChange,
+}: {
+  field: FieldDef;
+  value: unknown;
+  onChange: (value: unknown) => void;
+}) {
+  const text = typeof value === 'string' ? value : '';
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleFile = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const dataUrl = await imageFileToDataUrl(file);
+      onChange(dataUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not read that image.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="editor-field builder-field builder-image-field">
+      <span className="editor-label">{field.label}</span>
+      <div className="builder-image-preview">
+        {text ? (
+          <img src={text} alt="" />
+        ) : (
+          <span className="builder-image-placeholder">
+            <ImageIcon size={22} aria-hidden="true" />
+            No image yet
+          </span>
+        )}
+      </div>
+      <div className="builder-image-row">
+        <input
+          className="text-control"
+          type="text"
+          value={text.startsWith('data:') ? '' : text}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={text.startsWith('data:') ? 'Uploaded image' : 'https://example.com/picture.png'}
+          aria-label={`${field.label} link`}
+        />
+        <label className="btn btn-secondary btn-sm builder-upload-btn">
+          {busy ? 'Working…' : <Upload size={14} aria-hidden="true" />}
+          {busy ? '' : 'Upload'}
+          <input
+            type="file"
+            accept="image/*"
+            disabled={busy}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              void handleFile(file);
+            }}
+          />
+        </label>
+        {text && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange('')}>
+            Remove
+          </button>
+        )}
+      </div>
+      {error && <span className="editor-hint builder-image-error">{error}</span>}
+      {field.hint && !error && <span className="editor-hint">{field.hint}</span>}
+    </div>
+  );
+}
+
 function FieldInput({
   field,
   value,
@@ -560,6 +651,10 @@ function FieldInput({
   onChange: (value: unknown) => void;
 }) {
   const text = typeof value === 'string' ? value : value === null || value === undefined ? '' : String(value);
+
+  if (field.kind === 'image') {
+    return <ImageField field={field} value={value} onChange={onChange} />;
+  }
 
   if (field.kind === 'toggle') {
     return (
@@ -677,7 +772,7 @@ function FieldsGroup({
       <div className="builder-field-grid">
         {fields.map((field) => {
           const path = joinPath(root, field.key);
-          const span = field.kind === 'toggle' || field.kind === 'textarea' || field.kind === 'color';
+          const span = field.kind === 'toggle' || field.kind === 'textarea' || field.kind === 'color' || field.kind === 'image';
           return (
             <div key={field.key} className={span ? 'builder-span-2' : undefined}>
               <FieldInput
@@ -804,7 +899,7 @@ function ListGroup({
                   <div
                     key={field.key}
                     className={
-                      field.kind === 'textarea' || field.kind === 'toggle' || field.kind === 'color'
+                      field.kind === 'textarea' || field.kind === 'toggle' || field.kind === 'color' || field.kind === 'image'
                         ? 'builder-span-2'
                         : undefined
                     }
@@ -977,6 +1072,8 @@ function ThemePanel({
 
 const CUSTOM_CONTENT_FIELDS: Record<CustomBlockType, FieldDef[]> = {
   text: [
+    image('imageUrl', 'Image (optional)'),
+    f('imageAlt', 'Image description', { max: 120, hint: 'Used by screen readers and when the image cannot load.' }),
     f('eyebrow', 'Eyebrow line', { max: 80 }),
     f('title', 'Heading', { max: 110 }),
     area('text', 'Text', { rows: 4, max: 900 }),
@@ -984,6 +1081,8 @@ const CUSTOM_CONTENT_FIELDS: Record<CustomBlockType, FieldDef[]> = {
     f('buttonHref', 'Button link', { max: 200 }),
   ],
   banner: [
+    image('imageUrl', 'Image (optional)'),
+    f('imageAlt', 'Image description', { max: 120 }),
     f('eyebrow', 'Eyebrow line', { max: 80 }),
     f('title', 'Heading', { max: 110 }),
     area('text', 'Text', { rows: 3, max: 500 }),
@@ -991,6 +1090,8 @@ const CUSTOM_CONTENT_FIELDS: Record<CustomBlockType, FieldDef[]> = {
     f('buttonHref', 'Button link', { max: 200 }),
   ],
   quote: [
+    image('imageUrl', 'Image (optional)'),
+    f('imageAlt', 'Image description', { max: 120 }),
     f('eyebrow', 'Small line above', { max: 80 }),
     area('text', 'Quote', { rows: 3, max: 500 }),
     f('title', 'Name', { max: 80 }),
@@ -1002,6 +1103,20 @@ const CUSTOM_CONTENT_FIELDS: Record<CustomBlockType, FieldDef[]> = {
     area('text', 'Intro text', { rows: 2, max: 400 }),
   ],
   notice: [f('title', 'Heading', { max: 110 }), area('text', 'Notice text', { rows: 3, max: 500 })],
+  image: [
+    image('imageUrl', 'Picture'),
+    f('imageAlt', 'Image description', { max: 120, hint: 'Used by screen readers and when the image cannot load.' }),
+    f('eyebrow', 'Eyebrow line', { max: 80 }),
+    f('title', 'Heading', { max: 110 }),
+    area('text', 'Text', { rows: 3, max: 600 }),
+    f('buttonLabel', 'Button label', { max: 40, hint: 'Leave empty to hide the button.' }),
+    f('buttonHref', 'Button link', { max: 200 }),
+  ],
+  list: [
+    f('eyebrow', 'Eyebrow line', { max: 80 }),
+    f('title', 'Heading', { max: 110 }),
+    area('text', 'Intro text', { rows: 2, max: 400 }),
+  ],
 };
 
 function CustomBlockInspector({
@@ -1139,17 +1254,21 @@ function CustomBlockInspector({
         update={update}
       />
 
-      {block.type === 'stats' && (
+      {(block.type === 'stats' || block.type === 'list') && (
         <section className="builder-inspector-group">
           <div className="builder-list-head">
             <div>
               <h4>
-                Stats
+                {block.type === 'list' ? 'List items' : 'Stats'}
                 <span className="editor-count">
                   {items.length} / {MAX_CUSTOM_STATS}
                 </span>
               </h4>
-              <p>Short numbers or facts shown in a row.</p>
+              <p>
+                {block.type === 'list'
+                  ? 'Each row shows a short number or icon and the item name.'
+                  : 'Short numbers or facts shown in a row.'}
+              </p>
             </div>
             <button
               type="button"
@@ -1157,17 +1276,23 @@ function CustomBlockInspector({
               onClick={addItem}
               disabled={items.length >= MAX_CUSTOM_STATS}
             >
-              <Plus size={14} aria-hidden="true" /> Add stat
+              <Plus size={14} aria-hidden="true" /> {block.type === 'list' ? 'Add item' : 'Add stat'}
             </button>
           </div>
-          {items.length === 0 && <p className="editor-empty">No stats yet. Add one to fill this block.</p>}
+          {items.length === 0 && (
+            <p className="editor-empty">
+              {block.type === 'list' ? 'No items yet. Add one to fill this list.' : 'No stats yet. Add one to fill this block.'}
+            </p>
+          )}
           <div className="builder-list">
             {items.map((item, itemIndex) => {
               const base = `layout.${page}.custom.${index}.items.${itemIndex}`;
               return (
                 <div key={itemIndex} className="builder-list-item">
                   <div className="builder-list-item-head">
-                    <span className="builder-item-index">Stat {itemIndex + 1}</span>
+                    <span className="builder-item-index">
+                      {block.type === 'list' ? 'Item' : 'Stat'} {itemIndex + 1}
+                    </span>
                     <div className="builder-item-actions">
                       <button
                         type="button"
@@ -1203,7 +1328,7 @@ function CustomBlockInspector({
                   <div className="builder-field-grid">
                     <div>
                       <FieldInput
-                        field={f('value', 'Value', { max: 24 })}
+                        field={f('value', block.type === 'list' ? 'Number or icon' : 'Value', { max: 24 })}
                         value={item.value}
                         onChange={(value) =>
                           update((next) => setAtPath(next, `${base}.value`, value), { mergeKey: `${base}.value` })

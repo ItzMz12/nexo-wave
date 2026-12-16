@@ -12,6 +12,10 @@ export interface User {
   ban_until: string | null;
   created_at: string;
   last_seen_at: string | null;
+  rank: string;
+  display_name: string;
+  bio: string;
+  avatar_url: string;
 }
 
 export interface Room {
@@ -28,7 +32,14 @@ export interface ChatMessage {
   body: string;
   createdAt: string;
   deleted: boolean;
-  user: { id: string; username: string; role: Role };
+  user: {
+    id: string;
+    username: string;
+    role: Role;
+    rank?: string;
+    displayName?: string;
+    avatarUrl?: string;
+  };
 }
 
 export interface Ticket {
@@ -68,6 +79,10 @@ export interface AdminUser {
   banUntil: string | null;
   createdAt: string;
   lastSeenAt: string | null;
+  rank: string;
+  displayName: string;
+  bio: string;
+  avatarUrl: string;
   messageCount: number;
   ticketCount: number;
 }

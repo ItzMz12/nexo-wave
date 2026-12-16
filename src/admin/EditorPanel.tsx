@@ -8,8 +8,10 @@ import {
   EyeOff,
   GripVertical,
   Home,
+  Image as ImageIcon,
   Info as InfoIcon,
   Layers,
+  ListChecks,
   LayoutTemplate,
   LifeBuoy,
   Megaphone,
@@ -67,6 +69,8 @@ const BLOCK_ICONS: Record<string, LucideIcon> = {
   stats: BarChart3,
   info: InfoIcon,
   notice: InfoIcon,
+  image: ImageIcon,
+  list: ListChecks,
 };
 
 function newBlockId(): string {

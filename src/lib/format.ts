@@ -106,3 +106,9 @@ export function roleLabel(role: string): string {
   if (role === 'admin') return 'Admin';
   return 'Member';
 }
+
+/** Public name to show for a member: their display name, or their username. */
+export function displayName(user: { username: string; display_name?: string | null; displayName?: string | null }): string {
+  const custom = (user.display_name ?? user.displayName ?? '').trim();
+  return custom || user.username;
+}

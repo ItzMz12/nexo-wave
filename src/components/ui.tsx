@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { hueFor, initials } from '../lib/format';
+import { rankTone } from '../../shared/ranks';
 
 /* ---------------------------------------------------------------- */
 /* Spinner                                                           */
@@ -25,14 +26,23 @@ export function PageLoader({ label = 'Loading…' }: { label?: string }) {
 
 export function Avatar({
   name,
+  src = '',
   size = 'md',
   className = '',
 }: {
   name: string;
+  src?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
 }) {
   const hue = hueFor(name.toLowerCase());
+  if (src) {
+    return (
+      <span className={`avatar avatar-${size} avatar-photo ${className}`} aria-hidden="true">
+        <img src={src} alt="" loading="lazy" />
+      </span>
+    );
+  }
   return (
     <span
       className={`avatar avatar-${size} ${className}`}
@@ -44,6 +54,13 @@ export function Avatar({
       {initials(name)}
     </span>
   );
+}
+
+/** Small coloured label for an assigned member rank, like Developer or VIP. */
+export function RankTag({ rank, className = '' }: { rank?: string | null; className?: string }) {
+  const label = (rank ?? '').trim();
+  if (!label) return null;
+  return <span className={`rank-tag rank-tone-${rankTone(label)} ${className}`}>{label}</span>;
 }
 
 /* ---------------------------------------------------------------- */

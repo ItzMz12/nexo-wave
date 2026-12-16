@@ -64,7 +64,7 @@ export function useAuth(): AuthContextValue {
 }
 
 export function isStaff(user: User | null): boolean {
-  return Boolean(user && (user.role === 'owner' || user.role === 'admin'));
+  return Boolean(user && user.role === 'owner');
 }
 
 export function isTimedOut(user: User | null): boolean {

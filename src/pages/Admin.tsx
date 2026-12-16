@@ -60,10 +60,10 @@ export function AdminPage() {
           <div className="admin-hero-row">
             <div>
               <span className="eyebrow">
-                <ShieldCheck size={14} aria-hidden="true" /> Staff area
+                <ShieldCheck size={14} aria-hidden="true" /> Owner area
               </span>
               <h1>Admin panel</h1>
-              <p>Manage members, answer tickets, edit every page, and review the activity log.</p>
+              <p>Owner only. Manage members, give ranks, answer tickets, edit every page, and review the activity log.</p>
             </div>
             <div className="admin-hero-user">
               <Avatar name={user.username} size="md" />
@@ -182,14 +182,14 @@ function OverviewPanel({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   ];
 
   const miniStats: { label: string; value: number; icon: LucideIcon }[] = [
-    { label: 'Staff members', value: stats.admins, icon: ShieldCheck },
+    { label: 'Owner accounts', value: stats.admins, icon: ShieldCheck },
     { label: 'In timeout', value: stats.timedOut, icon: Clock3 },
     { label: 'Banned', value: stats.banned, icon: Ban },
     { label: 'Tickets all time', value: stats.totalTickets, icon: Ticket },
   ];
 
   const quickActions: { tab: TabId; label: string; text: string; icon: LucideIcon }[] = [
-    { tab: 'users', label: 'Manage members', text: 'Ban, time out, kick, or change roles', icon: Users },
+    { tab: 'users', label: 'Manage members', text: 'Ban, time out, kick, or give ranks', icon: Users },
     { tab: 'tickets', label: 'Answer tickets', text: 'Read and reply to every thread', icon: LifeBuoy },
     { tab: 'editor', label: 'Edit the website', text: 'Change every page from one place', icon: PenLine },
     { tab: 'logs', label: 'Review the activity log', text: 'See who did what and when', icon: ScrollText },
