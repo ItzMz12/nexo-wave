@@ -1,0 +1,21 @@
+name: Sync source
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download source zip
+        run: curl -fsSL "https://nexo-wave-2qucb8-preview.freebuff.site/nexo-source.zip?v=a9" -o /tmp/nxw-src.zip
+      - name: Unpack and push
+        run: |
+          rm -rf /tmp/nxw-src && mkdir -p /tmp/nxw-src
+          unzip -q /tmp/nxw-src.zip -d /tmp/nxw-src
+          rsync -a --delete --exclude .git --exclude .github /tmp/nxw-src/ ./
+          git config user.name "NexoWave Sync"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No changes"; else git commit -m "Host full site on GitHub Pages with live API"; git push; fi
